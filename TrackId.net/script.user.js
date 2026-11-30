@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TrackId.net (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.10.29.2
+// @version      2026.11.30.1
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -313,11 +313,6 @@ function runTrackIdPage() {
     var path1 = window.location.pathname.replace(/^\//, "");
 
     logVar( "path1", path1 );
-
-    // funcTidTables() hides the site's own data grid behind our table. onUrlChange() has just
-    // removed our table, so the grid has to be given back until the table is rebuilt -
-    // otherwise the new page shows an empty space where its list should be.
-    $(".mdb-hide").removeClass("mdb-hide");
 
     switch( path1 ) {
         case "submiturl":
@@ -764,6 +759,11 @@ function chunkTrackIdBatchPlayerUrls( playerUrls ) {
     };
 }
 
+function tidTableRowStatus( wrapper ) {
+    var cell = wrapper.siblings("td.status");
+    return String( cell.find("[aria-label]").first().attr("aria-label") || cell.text() ).trim();
+}
+
 function renderTableTrackIdCheckResult( tidPlayerUrl, wrapper, data, waiter, options ) {
     var currentUsername = $(".user-name").text(),
         allowUserTableMarking = ["Schrute_Inc.", "Komapatient"].includes(currentUsername),
@@ -804,12 +804,11 @@ function renderTableTrackIdCheckResult( tidPlayerUrl, wrapper, data, waiter, opt
 
             wrapper.append( checkedLink );
         } else {
-            var status_td = wrapper.prev("td.status"),
-                status = $("div.MuiBox-root",status_td).attr("aria-label").trim();
+            var status = tidTableRowStatus( wrapper );
 
             logVar( "status", status );
 
-            if( status == "Tracklist ready" ) {
+            if( status == "Tracklist ready" || status == "Ready" ) {
                 if( allowUserTableMarking ) {
                     var input = make_mdbTrackidCheck_input( tidPlayerUrl, checked_pageId, "table" );
                     wrapper.append( input );
@@ -846,12 +845,11 @@ function renderTableTrackIdCheckResult( tidPlayerUrl, wrapper, data, waiter, opt
                         mdbPageId = resultsArr[0].pageid;
 
                     if( mdbPageId ) {
-                        var status_td = wrapper.prev("td.status"),
-                            status = $("div.MuiBox-root",status_td).attr("aria-label").trim();
+                        var status = tidTableRowStatus( wrapper );
 
                         logVar( "status", status );
 
-                        if( status == "Tracklist ready" ) {
+                        if( status == "Tracklist ready" || status == "Ready" ) {
                             if( allowUserTableMarking ) {
                                 var input = make_mdbTrackidCheck_input( tidPlayerUrl, mdbPageId, "table" );
                                 wrapper.append( input );
@@ -1904,7 +1902,7 @@ function mdbTid_totalDurSec() {
 window.mdbTlImporter_durationSec = mdbTid_totalDurSec; // a FUNCTION, so every read is this page's
 
 // waitForKeyElements
-waitForKeyElements(".mdb-tid-table:not('.tlEditor-processed')", function( jNode ) {
+waitForKeyElements(".mdb-tid-table:not(.mdb-tid-list):not(.tlEditor-processed)", function( jNode ) {
     logFunc( "funcTidTracklist" );
 
     var tlWrapper = jNode;
@@ -1942,7 +1940,7 @@ waitForKeyElements(".mdb-tid-table:not('.tlEditor-processed')", function( jNode 
 
     // iterate
     var tl = "",
-        li = $("tr", tlWrapper),
+        li = $("tbody tr", tlWrapper),
         i = 1;
 
     logVar("li.length", li.length);
@@ -2151,6 +2149,14 @@ waitForKeyElements(".mdb-tid-table:not('.tlEditor-processed')", function( jNode 
     outputTidGenresTextarea();
 });
 
+// The editor and the metadata can mount in either order.
+waitForKeyElements("#tlEditor", function() {
+    outputTidGenresTextarea();
+});
+waitForKeyElements(".request-summary .MuiChip-label, .request-summary a.link", function() {
+    outputTidGenresTextarea();
+});
+
 
 function outputTidGenresTextarea() {
     if (urlPath_noParams(1) != "audiostreams") return;
@@ -2180,23 +2186,22 @@ function outputTidGenresTextarea() {
         "Synth-pop": ["Pop"]
     };
     var tidStyles = [];
-    var stylesRow = $("p.MuiTypography-body1").filter(function() {
-        return $(this).text().trim() == "Styles";
-    }).first().closest(".MuiBox-root");
+    var labels = $(".request-summary .MuiChip-clickable .MuiChip-label");
+    if (!labels.length) {
+        var stylesRow = $("p.MuiTypography-body1").filter(function() {
+            return $(this).text().trim() == "Styles";
+        }).first().closest(".MuiBox-root");
+        labels = $("a.link", stylesRow);
+    }
 
-    if (!stylesRow.length) return;
-
-    $("a.link", stylesRow).each(function() {
+    labels.each(function() {
         var styleName = $(this).text().trim().replace(/,\s*$/, "");
         if (styleName) {
             tidStyles.push(styleName);
         }
     });
 
-    $("#mixesdb-TIDstylesWrapper").remove();
-
-    if (tidStyles.length < 1) return;
-    if (!$("#tlEditor").length || !$(".mdb-tid-table").length) return;
+    if (!tidStyles.length || !$("#tlEditor").length) return;
 
     var tidStylesOutput = [];
     $.each(tidStyles, function(i, styleName) {
@@ -2210,7 +2215,11 @@ function outputTidGenresTextarea() {
 
     var output = tidStylesOutput.join("\n");
     var outputRows = Math.max(1, tidStylesOutput.length);
-    $("#tlEditor").after('<div id="mixesdb-TIDstylesWrapper"><strong class="mdb-highlight">Style suggestions</strong><textarea id="mixesdb-TIDstyles" class="mono" rows="' + outputRows + '" style="display:block; width:100%; margin:10px 0 0 0;"></textarea><p class="mdb-top5 mdb-small mdb-grey"><em>Please double-check by skipping through the mix manually.</em></p></div>');
+    var wrapper = $("#mixesdb-TIDstylesWrapper");
+    if (wrapper.data("suggestions") === output) return;
+    wrapper.remove();
+    $("#tlEditor").after('<div id="mixesdb-TIDstylesWrapper" class="mdb-element"><strong class="mdb-highlight">Style suggestions</strong><textarea id="mixesdb-TIDstyles" class="mono" rows="' + outputRows + '" style="display:block; width:100%; margin:10px 0 0 0;"></textarea><p class="mdb-top5 mdb-small mdb-grey"><em>Please double-check by skipping through the mix manually.</em></p></div>');
+    $("#mixesdb-TIDstylesWrapper").data("suggestions", output);
     $("#mixesdb-TIDstyles").val(output);
 }
 
@@ -2416,26 +2425,44 @@ function skipReplacingTables() {
     return urlPath_noParams(1) == "submiturl";
 }
 
-// waitForKeyElements
-waitForKeyElements(".MuiDataGrid-virtualScrollerRenderZone:not(.mdb-processed-grid)", function( jNode ) {
-    if( skipReplacingTables() ) return true; // not handled - ask again after a navigation
+// Keep React's footer in its grid. Removing a replacement (including during
+// SPA cleanup) must immediately expose the native rows and controls again.
+if (visitDomain == "trackid.net") {
+    $("<style>").text(".mdb-tid-list + .MuiDataGrid-main { display: none !important; }").appendTo(document.head);
+}
 
-    jNode.addClass("mdb-processed-grid");
-    setTimeout(function () {
-        loadTidPaginatedGridRows( jNode.closest(".MuiDataGrid-main"), function( gridMain ) {
-            funcTidTables( gridMain );
-        });
-    }, timeoutDelay);
+waitForKeyElements(".MuiDataGrid-main:not(.mdb-processed-grid)", function( main ) {
+    if (skipReplacingTables() || !main.find(".MuiDataGrid-virtualScrollerRenderZone .MuiDataGrid-row").length) return true;
+
+    main.addClass("mdb-processed-grid");
+    var previous = main.data("mdbListObserver");
+    if (previous) previous.disconnect();
+    if (isTidAudiostreamTracklistGrid(main)) {
+        setTimeout(function() {
+            if (main[0].isConnected && isTidAudiostreamTracklistGrid(main)) {
+                loadTidPaginatedGridRows(main, funcTidTables);
+            }
+        }, timeoutDelay);
+        return;
+    }
+
+    // Paging may update rows in place or replace their entire render zone.
+    // The generated table is a sibling, outside the observed subtree.
+    var timer;
+    var observer = new MutationObserver(function() {
+        clearTimeout(timer);
+        timer = setTimeout(refresh, 50);
+    });
+    function refresh() {
+        if (main[0].isConnected && !skipReplacingTables() && !isTidAudiostreamTracklistGrid(main)) {
+            funcTidTables(main);
+        }
+    }
+    observer.observe(main[0], { subtree: true, childList: true, characterData: true,
+        attributes: true, attributeFilter: ["data-id", "href", "aria-label"] });
+    main.data("mdbListObserver", observer);
+    refresh();
 });
-$(document).on("change", ".MuiDataGrid-virtualScrollerRenderZone .MuiDataGrid-cell", function() {
-    if( skipReplacingTables() ) return;
-
-    var gridMain = $(this).closest(".MuiDataGrid-main");
-    setTimeout(function () {
-        funcTidTables( gridMain );
-    }, timeoutDelay);
-});
-
 
 function parseTidPaginationText( text ) {
     var match = String( text || "" ).trim().match( /(\d+)\s*[–-]\s*(\d+)\s+of\s+(\d+)/i );
@@ -2534,114 +2561,65 @@ function loadTidPaginatedGridRows( gridMain, callback ) {
 function funcTidTables(jNode) {
     logFunc( "funcTidTables" );
 
-    $(".mdb-tid-table").remove();
+    var main = jNode,
+        grid = main.closest(".MuiDataGrid-root"),
+        isTracklist = isTidAudiostreamTracklistGrid(main),
+        anchor = isTracklist ? grid : main,
+        previous = anchor.prev(".mdb-tid-table"),
+        rows = isTracklist ? getTidGridRowsForTable(grid, main) : main.find(".MuiDataGrid-row");
 
-    var audiostreams = [],
-        heading = $(".MuiGrid-grid-xs-12 p.MuiTypography-body1"),
-        grid = $(".data-grid", jNode).add(".MuiDataGrid-root");
+    if (!main.length || !main[0].isConnected || !grid.length) return;
+    if (!rows.length) {
+        previous.remove();
+        return;
+    }
 
-    if (grid.length == 1 && grid.is(":visible")) {
-        var tableClass = heading.text()
-                             .replace(/[<>]+/g,"") // sane https://trackid.net/audiostreams/mr-c-at-mw-at-club-o-dance-theatre-den-haag-nl-25-february-2000
-                             .replace(/ /g, "")
-                         ,
-            path = location.pathname.replace(/^\//, "");
-        grid.before('<table class="mdb-element mdb-tid-table ' + tableClass + ' ' + path + '"><tbody></tbody></table>');
-        var tbody = $(".mdb-tid-table tbody");
+    if (isTracklist && previous.length) return;
 
-        $(".MuiDataGrid-columnHeader", grid).each(function () {
-            var text = $(this).text().replace(/ /g, "").replace("CreatedOn", "Created on").replace("RequestedOn", "Requested on").replace("RequestedBy", "Requested by"),
-                textId = $(this).attr("data-field");
-            if (textId == "#") textId = "Index";
-            if (textId) {
-                tbody.append('<th id="' + textId + '">' + text + '</th>');
-            }
+    var table = $('<table class="mdb-element mdb-tid-table">')
+        .addClass(location.pathname.slice(1))
+        .addClass($(".MuiGrid-grid-xs-12 p.MuiTypography-body1").text().replace(/[<> ]/g, ""));
+    // The tracklist editor reads tbody rows. Keep headings outside that set.
+    var header = $("<tr>").appendTo($("<thead>").appendTo(table)),
+        tbody = $("<tbody>").appendTo(table);
+    $(".MuiDataGrid-columnHeader[data-field]", grid).each(function() {
+        var field = this.getAttribute("data-field"),
+            title = $(this).text().replace(/ /g, "").replace("CreatedOn", "Created on")
+                .replace("RequestedOn", "Requested on").replace("RequestedBy", "Requested by");
+        $("<th>").attr("id", field === "#" ? "Index" : field).text(title).appendTo(header);
+    });
+
+    if (!isTracklist) header.append('<th class="mdbTrackidCheck">MixesDB<br />integration</th>');
+    rows.each(function() {
+        var row = $("<tr>").attr("id", this.getAttribute("data-id")).appendTo(tbody);
+        $(".MuiDataGrid-cell[data-field]", this).each(function() {
+            $("<td>").addClass(this.getAttribute("data-field")).html($(this).html()).appendTo(row);
         });
-
-        tbody.append('<th class="mdbTrackidCheck">MixesDB<br />integration</th>');
-
-        getTidGridRowsForTable( grid, jNode ).each(function () {
-            //log("get urls" + $(this).html());
-
-            var rowId = $(this).attr("data-id"),
-                listItemLink = $(".MuiDataGrid-cell--textLeft[data-colindex=2] a.white-link", this);
-
-            if (typeof listItemLink.attr("href") !== "undefined") {
-                var rowUrl = listItemLink.attr("href").replace(/^\//, ""),
-                    urlSplit = rowUrl.split("/"),
-                    urlType = urlSplit[0].replace(/s$/, ""), // musictrack or audiostream
-                    urlValue = urlSplit[1];
-            }
-
-            if (urlValue) {
-                switch (urlType) {
-                    case "audiostream":
-                        audiostreams.push(urlValue);
-                        break;
-                }
-            }
-
-            // each gridd cell
-            tbody.append('<tr id="' + rowId + '" data-' + urlType + '="' + urlValue + '"></tr>');
-            var thisTr = $("tr#" + rowId + "");
-
-            $(".MuiDataGrid-cell", this).each(function () {
-                var cellClass = $(this).attr("data-field"),
-                    cellContent = $(this).html(),
-                    contOutput = true,
-                    playWrapper = $(this).closest('div.MuiDataGrid-row');
-                cellContent = $(this).html();
-
-                if (contOutput && cellContent) {
-                    thisTr.append('<td class="' + cellClass + '">' + cellContent + '</td>');
-                }
-            });
-
-            // mdbTrackidCheck
-            var thisPlayerUrl = $(".AudioStreamType", thisTr).find("a").attr("href");
-            thisTr.append('<td class="mdbTrackidCheck" data-tidplayerurl="' + thisPlayerUrl + '"><waiter>…</waiter></td>');
-        });
-
-        // hide grid but keep page navigation
-        $(".MuiTablePagination-toolbar").insertAfter($(".mdb-tid-table"));
-
-        // on audio pages hide the play button doesn't work in the copied tracklist table
-        // but it is needed to generate the formatted tracklist textarea
-        // so we hide the table and add the youtube search icon to the existing grid.
-        if( urlPath(1) == "audiostreams" ) {
-            $(".mdb-tid-table").fadeOut(300); // needs to be visible shortly for tracklist textarea generation
-            grid.show();
-
-            // add youtube search icon to grid
-            // @TODO: What did I mena here?
+        var title = row.children(".title"),
+            detail = title.find('a[href^="/audiostreams/"], a[href^="/musictracks/"]').first().attr("href");
+        if (detail) {
+            var parts = detail.split("/");
+            row.attr("data-" + parts[1].replace(/s$/, ""), parts[2]);
+        }
+        if (isTracklist) return;
+        var provider = title.find("a[href]").filter(function() {
+            return /^https?:$/.test(this.protocol) && this.origin !== location.origin;
+        }).first().attr("href") || row.children(".AudioStreamType").find("a[href]").first().attr("href");
+        var check = $('<td class="mdbTrackidCheck">').appendTo(row);
+        if (provider) {
+            check.attr("data-tidplayerurl", provider).append("<waiter>…</waiter>");
         } else {
-            // @TODO: Only show if opted in by new cookie option
-            if( !/audiostreams\?keywords.+/g.test( urlPath(1) )  ) {
-                grid.addClass('mdb-hide');
-            }
+            check.text("unavailable");
         }
+    });
 
-        // remove empty th
-        //if( !addPlay ) $(".mdb-tid-table tbody th:first-of-type").remove();
+    if (isTracklist) {
+        table.hide(); // The editor reads the copy. Playback uses the original grid.
+    } else {
+        table.addClass("mdb-tid-list");
     }
-
-    //log("audiostreams: " + audiostreams);
-    //log("> length: " + audiostreams.length);
-    if (audiostreams.length > 0) {
-        var list = audiostreams.join(", "),
-            res = trackidnet_checked("trackidnet_checked_check_batch", list);
-
-        if (res !== null) {
-            $.each(res, function () {
-                var audiostream = $(this)[0].audiostream,
-                    timestamp = $(this)[0].timestamp;
-                log(audiostream);
-
-                $("tr[data-audiostream='" + audiostream + "'] td.mixesdbPageCheck-status").html(checkIcon);
-            });
-            $(".mixesdbPageCheck-status-no").show();
-        }
-    }
+    if (previous.length) previous.replaceWith(table);
+    else anchor.before(table);
 }
 
 
