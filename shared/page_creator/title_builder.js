@@ -7212,6 +7212,27 @@ function buildMixesdbTitle( playerTitle, username, createdAt, releaseDate, known
             }
         }
 
+        // "#SlamRadio - 513 - Flavia Laus" names the series and performer explicitly.
+        // Read those roles before trying the uploader, who can also play on their own show.
+        var tagged = rest.split( mdbTitle_bitSplitRe() );
+        if( tagged.length === 3 && /^#\S+$/.test( tagged[0] ) &&
+            /^\d{1,5}$/.test( tagged[1] ) && !/^(19|20)\d{2}$/.test( tagged[1] ) ) {
+            var seriesNameInTag = tagged[0].slice( 1 ),
+                taggedSeries = mdbTitle_knownMatch( known, seriesNameInTag, [ "podcast", "show" ] ),
+                taggedGuest = mdbTitle_knownMatch( known, tagged[2], [ "artist" ] );
+
+            // A qualifier or a redirect to another name does not establish either identity.
+            if( taggedSeries && taggedGuest &&
+                mdbTitle_normalizeCompare( taggedSeries.title ) === mdbTitle_normalizeCompare( seriesNameInTag ) &&
+                mdbTitle_normalizeCompare( taggedGuest.title ) === mdbTitle_normalizeCompare( tagged[2] ) ) {
+                return mdbTitle_result( date, taggedGuest.title, taggedSeries.title,
+                    { kind: "number", text: tagged[1] }, false, extraArtists, conf, {
+                        artist: "the last title group names an artist MixesDB recognizes",
+                        entity: "the hashtag names a known series and the middle group is its episode number"
+                    } );
+            }
+        }
+
         // 4) take the show name out of the title before looking for an episode, so
         // "HATE Podcast 496 - Fadi Mohem" leaves "496 - Fadi Mohem" and not "HATE - ..."
         var restWithShow = rest, // kept for the "title was nothing but the show" fallback below

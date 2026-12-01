@@ -20,6 +20,7 @@ only the numeric URL is listed as copy-paste player URL – the same one the Emb
 
 ### MixesDB Page Creator
 
+For a title such as `#SlamRadio - 513 - Flavia Laus`, Page Creator credits the named performer when the wiki recognizes the series and artist.
 For a recognized show and station, the draft uses the show category and keeps the station in the mix title.
 
 For tracks the toolkit reports as not on MixesDB yet, the suggested page title and the
