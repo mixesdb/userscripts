@@ -72,6 +72,8 @@ in one step – see [Page Creator](../shared/page_creator/#loading-placeholder).
 
 ### MixesDB Page Creator
 
+For a recognized show and station, the draft uses the show category and keeps the station in the mix title.
+
 On audiostream pages, the suggested page title and the **Create** link sit between the embedded
 player and the toolkit – see [Page Creator](../shared/page_creator/). The values are not read
 off the TID page, which only shows a normalized heading: for a SoundCloud, Mixcloud or
