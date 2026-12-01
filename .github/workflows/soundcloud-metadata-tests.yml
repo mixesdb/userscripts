@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'SoundCloud/**'
+      - 'Mixcloud/script.user.js'
+      - 'tests/mixcloud_artwork.html'
       - 'TrackId.net/script.user.js'
       - 'shared/toolkit/**'
       - 'shared/page_creator/**'
@@ -13,6 +15,8 @@ on:
     branches: [main]
     paths:
       - 'SoundCloud/**'
+      - 'Mixcloud/script.user.js'
+      - 'tests/mixcloud_artwork.html'
       - 'TrackId.net/script.user.js'
       - 'shared/toolkit/**'
       - 'shared/page_creator/**'
@@ -37,3 +41,7 @@ jobs:
           deno run --allow-read shared/page_creator/title_examples_test.js
           deno run --allow-read shared/page_creator/tracklist_examples_test.js
           deno run --allow-read shared/tracklist_importer/importer_examples_test.js
+      - name: Check Mixcloud artwork in Chrome
+        run: |
+          google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/mixcloud_artwork.html" > "$RUNNER_TEMP/mixcloud-artwork-result.html"
+          grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/mixcloud-artwork-result.html"

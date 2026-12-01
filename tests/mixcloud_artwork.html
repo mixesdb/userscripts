@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="img-src 'none'; connect-src 'none'">
+<title>Mixcloud artwork regression</title>
+<div data-testid="playerHero">
+  <img alt="Show cover" src="https://thumbnailer.mixcloud.com/unsafe/290x290/extaudio/cover">
+  <img alt="Listener avatar" src="https://thumbnailer.mixcloud.com/unsafe/40x40/profile/listener" data-in-view="true">
+  <img alt="Host avatar" src="https://thumbnailer.mixcloud.com/unsafe/160x160/profile/host" data-in-view="true">
+</div>
+<output id="result">pending</output>
+<script src="../shared/jquery-3.7.1.min.js"></script>
+<script src="../shared/waitForKeyElements.js"></script>
+<script src="../shared/global.js"></script>
+<script>
+    // Only the provider's image download and unrelated page startup need stand-ins.
+    loadRawCss = onUrlChange = function() {};
+    window.Image = class {
+        set src(value) { this.width = this.height = 1500; this.onload(); }
+    };
+</script>
+<script src="../Mixcloud/script.user.js"></script>
+<script>
+    const hero = document.querySelector('[data-testid="playerHero"]');
+    const expected = 'https://thumbnailer.mixcloud.com/unsafe/0x0/extaudio/cover';
+    const controls = hero.querySelectorAll('[aria-label="Copy the artwork URL"]');
+    const input = hero.querySelector('#mdb-artwork-input');
+    if (controls.length === 1 && input?.value === expected &&
+        controls[0].getAttribute('href')?.endsWith(expected) &&
+        hero.querySelector('img').nextElementSibling?.contains(input)) {
+        document.querySelector('#result').textContent = 'PASS';
+    }
+</script>
