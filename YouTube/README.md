@@ -20,6 +20,7 @@ duration is checked before any request goes out.
 
 ### MixesDB Page Creator
 
+For a title such as `#SlamRadio - 513 - Flavia Laus`, Page Creator credits the named performer when the wiki recognizes the series and artist.
 For a recognized show and station, the draft uses the show category and keeps the station in the mix title.
 
 For videos the toolkit reports as not on MixesDB yet, the suggested page title and the

@@ -40,6 +40,26 @@ var mdbTitleExamples = [
 
     // Reported from SoundCloud
     {
+        url: "https://soundcloud.com/slam_djs/slamradio-513-flavia-laus",
+        title: "#SlamRadio - 513 - Flavia Laus",
+        channel: "Slam",
+        date: "2022-09-30",
+        known: { "Slam": "artist", "Flavia Laus": "artist", "Slam Radio": "podcast" },
+        expectArtists: [ "Flavia Laus" ],
+        expectEntity: "Slam Radio 513",
+        expect: "2022-09-30 - Flavia Laus - Slam Radio 513"
+    },
+    {
+        url: "https://soundcloud.com/slam_djs/slamradio-500-slam",
+        title: "#SlamRadio - 500 - SLAM",
+        channel: "Slam",
+        date: "2022-06-30",
+        known: { "Slam": "artist", "Slam Radio": "podcast" },
+        expectArtists: [ "Slam" ],
+        expectEntity: "Slam Radio 500",
+        expect: "2022-06-30 - Slam - Slam Radio 500"
+    },
+    {
         url: "https://soundcloud.com/ufo95ufo95/ufo95-live-dommune-13032025",
         title: "UFO95 LIVE @ DOMMUNE 13/03/2025",
         channel: "UFO95",

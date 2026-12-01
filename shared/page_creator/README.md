@@ -32,6 +32,10 @@ name. An unbacked channel on those sites is left out of the title instead of bei
 into a show; only where an episode number needs a name to hang on does it stay, with the doubt
 priced into the confidence score.
 
+For a title such as `#SlamRadio - 513 - Flavia Laus`, the wiki lookup identifies the show and
+the named performer. The suggestion is `2022-09-30 - Flavia Laus - Slam Radio 513`, even
+though Slam uploaded it. If the episode names Slam as the performer, Slam gets the artist credit.
+
 When the title ends in a show and its station, such as `The Black Wine Club Show, Rinse FM`,
 the station stays in the title. The draft files under the show if the wiki recognizes both
 names in those roles and has no category for the combined name.
