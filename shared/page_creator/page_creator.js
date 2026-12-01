@@ -1123,7 +1123,45 @@ function mdbPageCreator_countryNoCategory( name, types ) {
 function mdbPageCreator_entityCategoryFor( title, entity ) {
     if( mdbPageCreator_promoCategory || /\(Promo Mix\)\s*$/.test( title ) ) return "Promo Mix";
 
-    return mdbPageCreator_entityCategory( entity );
+    var name = mdbPageCreator_entityCategory( entity ),
+        parts = mdbPageCreator_showStationParts( title, entity );
+
+    if( !parts || mdbTitle_knownAs( mdbTitle_categoryCache, name ) ) return name;
+
+    // An unanswered combined name might itself be a real category. Wait for its
+    // lookup to finish before interpreting the comma as a station credit.
+    var fullKey = mdbTitle_normalizeCompare( name ),
+        answered = mdbTitle_lookupLog.some( function( entry ) {
+            return entry.key === fullKey && !entry.pending && !entry.failed && !entry.skipped;
+        } );
+
+    if( answered && mdbPageCreator_exactType( parts.show, [ "show" ] ) &&
+        mdbPageCreator_exactType( parts.station, [ "radio", "internetradio", "internet radio" ] ) ) {
+        return parts.show;
+    }
+
+    return name;
+}
+
+// A station credit follows the show in the third title field. Commas in a live
+// recording's venue group have their own rules. Split at the last comma so a
+// show whose own name contains a comma can still be looked up intact.
+function mdbPageCreator_showStationParts( title, entity ) {
+    if( !entity || entity.indexOf( "," ) === -1 || !title.split( mdbTitle_bitSplitRe() )[2] ) return null;
+
+    var comma = entity.lastIndexOf( "," ),
+        show = mdbPageCreator_entityCategory( entity.slice( 0, comma ) ),
+        station = entity.slice( comma + 1 ).trim();
+
+    return show && station ? { show: show, station: station } : null;
+}
+
+function mdbPageCreator_exactType( name, types ) {
+    var key = mdbTitle_normalizeCompare( name );
+
+    return mdbTitle_knownMatches( mdbTitle_categoryCache, name ).some( function( match ) {
+        return types.indexOf( match.type ) !== -1 && mdbTitle_normalizeCompare( match.title ) === key;
+    } );
 }
 
 // mdbPageCreator_entityCategory
@@ -1359,6 +1397,10 @@ function mdbPageCreator_entityLookupNames( title, read ) {
             }
         }
     }
+
+    // Ask alongside the full name in both the first parse and the edited-title round.
+    var parts = !promo && mdbPageCreator_showStationParts( title, read.entity );
+    if( parts ) out.push( parts.show, parts.station );
 
     return out;
 }

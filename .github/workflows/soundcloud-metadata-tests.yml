@@ -5,6 +5,8 @@ on:
       - 'SoundCloud/**'
       - 'TrackId.net/script.user.js'
       - 'shared/toolkit/**'
+      - 'shared/page_creator/**'
+      - 'tests/page_creator_show_categories_test.js'
       - 'tests/soundcloud_metadata_test.js'
       - '.github/workflows/soundcloud-metadata-tests.yml'
   push:
@@ -13,6 +15,8 @@ on:
       - 'SoundCloud/**'
       - 'TrackId.net/script.user.js'
       - 'shared/toolkit/**'
+      - 'shared/page_creator/**'
+      - 'tests/page_creator_show_categories_test.js'
       - 'tests/soundcloud_metadata_test.js'
       - '.github/workflows/soundcloud-metadata-tests.yml'
 permissions:
@@ -27,7 +31,7 @@ jobs:
         with:
           deno-version: v2.7.12
       - name: Exercise SoundCloud, TrackId.net and toolkit consumers
-        run: deno test --allow-read tests/soundcloud_metadata_test.js
+        run: deno test --allow-read tests/soundcloud_metadata_test.js tests/page_creator_show_categories_test.js
       - name: Check existing Page Creator and tracklist behavior
         run: |
           deno run --allow-read shared/page_creator/title_examples_test.js

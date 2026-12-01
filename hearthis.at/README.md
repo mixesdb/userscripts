@@ -20,6 +20,8 @@ only the numeric URL is listed as copy-paste player URL – the same one the Emb
 
 ### MixesDB Page Creator
 
+For a recognized show and station, the draft uses the show category and keeps the station in the mix title.
+
 For tracks the toolkit reports as not on MixesDB yet, the suggested page title and the
 **Create** link sit above the toolkit – see [Page Creator](../shared/page_creator/). Title,
 uploader, upload date, duration, artwork and description all come off the hearthis.at API, and

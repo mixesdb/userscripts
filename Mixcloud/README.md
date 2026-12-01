@@ -16,6 +16,8 @@ Below the player on a show page: is this show already on MixesDB – see
 
 ### MixesDB Page Creator
 
+For a recognized show and station, the draft uses the show category and keeps the station in the mix title.
+
 For shows the toolkit reports as not on MixesDB yet, the suggested page title and the
 **Create** link sit above the toolkit – see [Page Creator](../shared/page_creator/). Title,
 uploader, upload date, duration, the canonical show URL, the original-size artwork and the

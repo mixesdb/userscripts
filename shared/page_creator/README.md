@@ -32,6 +32,10 @@ name. An unbacked channel on those sites is left out of the title instead of bei
 into a show; only where an episode number needs a name to hang on does it stay, with the doubt
 priced into the confidence score.
 
+When the title ends in a show and its station, such as `The Black Wine Club Show, Rinse FM`,
+the station stays in the title. The draft files under the show if the wiki recognizes both
+names in those roles and has no category for the combined name.
+
 MixesDB's own category names sharpen the guess: the names in the title and the channel name are
 looked up on the wiki, so a name MixesDB knows as an artist, podcast, show, venue or event is
 read as exactly that – a name it knows as an **event** makes the title a live recording however
