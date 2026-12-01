@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mixcloud (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.01.1
+// @version      2026.12.01.2
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -266,10 +266,10 @@ waitForKeyElements('div[data-testid="play-all"]', function( jNode ) {
  * "return true" tells waitForKeyElements the node is not dealt with yet, so it keeps
  * offering it - which is what we want if the URL only becomes a player page later.
  */
-waitForKeyElements('div[data-testid="playerHero"] img[data-in-view="true"]:not(.mdb-processed-artwork)', function( jNode ) {
+// Mixcloud's current cover uses its extaudio thumbnail path without a data-in-view
+// marker. Older show pages still expose the marker. Avatars use the profile path.
+waitForKeyElements('div[data-testid="playerHero"] img:is([src*="/extaudio/"], [data-in-view="true"])[src*="/unsafe/"]:not([src*="/profile/"], .mdb-processed-artwork)', function( jNode ) {
     if( urlPath(2) == "" ) return true;
-
-    jNode.addClass("mdb-processed-artwork");
 
     // playerHero wraps most of the page now, incl. the comment and up-next avatars (40x40),
     // so the selector alone no longer isolates the show artwork (290x290). The size is read
@@ -278,7 +278,9 @@ waitForKeyElements('div[data-testid="playerHero"] img[data-in-view="true"]:not(.
     var artwork_thumb_url = jNode.attr("src") || "",
         sizeMatch = artwork_thumb_url.match(/\/unsafe\/([0-9]+)x[0-9]+\//);
 
-    if( !sizeMatch || parseInt(sizeMatch[1], 10) < 100 ) return;
+    if( !sizeMatch || parseInt(sizeMatch[1], 10) < 100 ) return true;
+
+    jNode.addClass("mdb-processed-artwork");
 
     var artwork_max_url = artwork_thumb_url.replace(/\/unsafe\/[0-9]+x[0-9]+\//, "/unsafe/0x0/"); /* https://community.metabrainz.org/t/is-there-a-native-optimal-size-for-cover-art-from-mixcloud/640075 */
 
