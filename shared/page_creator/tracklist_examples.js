@@ -27,6 +27,21 @@
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 var mdbTracklistExamples = [
+    {
+        // A standalone unknown track between two equal runs of named tracks.
+        url: "https://soundcloud.com/magpie303/t-23-dreamscape-14-the-halloween-ball-1994",
+        text: "DJ Looney Tune - Beatbox (Lick Mix) [Bonzai Jumps]\n Christopher Just - Night Rocker [Labworks]\n Spira - Headlock [Spira]\n Fly By Wire - Last Voyage [Magnetic North]\n Semzer Sounds - Dreamer [Dom]\n Ram-Rod - 303-60 Sick Joke! [See Saw]\n???\n Science Of Rhythm - Intruder [Bass Generator]\n Sapiano - Maniak [Sabrettes]\n Clementine - Breaking Point [Djax-Up-Beats]\n Accelerator - Accelerator 4 [Re-Load]\n DX13 - Electro Comp [Industrial Strength]\n Koening Cylinders - Liberation [Industrial Strength Trance]",
+        expect: {
+            lines: 13,
+            first: "DJ Looney Tune - Beatbox (Lick Mix) [Bonzai Jumps]",
+            last:  "Koening Cylinders - Liberation [Industrial Strength Trance]"
+        }
+    },
+    {
+        what: "question marks alone cannot establish a tracklist",
+        text: "Artist - One\n?\n???\nArtist - Two",
+        expect: null
+    },
 
     {
         // Padded numbers, a "Tracklist:" heading and a blank line above the block.

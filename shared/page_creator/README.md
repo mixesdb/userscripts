@@ -967,7 +967,10 @@ new category settles it, the dropdown goes and the page follows the verdict.
 ### Tracklist from the description
 
 The tracklist an uploader wrote into the description ends up in an editable box next to the
-player and, from there, on the created page. Comments are read only when the description held no
+player and, from there, on the created page. A line containing only question marks keeps the
+unknown track in sequence, including when the tracks are unnumbered.
+
+Comments are read only when the description held no
 tracklist, and only for a whole one somebody posted in a single comment – single track IDs in
 comments are never taken. A comment that kept its line breaks (YouTube's do, SoundCloud's arrive
 as one long line) is read exactly like a description. One that is a single line has to have its
