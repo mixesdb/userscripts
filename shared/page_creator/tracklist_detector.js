@@ -31,7 +31,7 @@ log( "/shared/page_creator/tracklist_detector.js loaded" );
  * is the whole trick: single lines that look like a track ("6 Decks - 2 Mixers" in a Hard Times
  * description) are everywhere, but four of them in a row are not.
  *
- * A line joins a run when it is either
+ * A line joins a run when it is
  *
  *   - a TRACK line: "Artist - Title" survives after an optional index and an optional cue are
  *     taken off the front. The bracketed extras behind it - "(Some Mix)", "[Label - #Cat]" -
@@ -40,6 +40,8 @@ log( "/shared/page_creator/tracklist_detector.js loaded" );
  *   - an INDEXED line: it starts with "1.", "01", "1)", "001.)", "1 - ", "#1 " ... Those come
  *     along because a numbered tracklist keeps numbering the tracks it has no name for
  *     ("06. [018] ID"), and dropping them would tear one tracklist into three.
+ *   - an unknown track written entirely as question marks ("?", "???"). It keeps its place in
+ *     the run. Only artist/title lines count towards the minimum number of named tracks.
  *
  * A line ENDING IN A COMMA that is no track line of its own is not a line at all - it is the
  * front of the next one, and it is glued there before the runs are read. That is how an uploader
@@ -418,7 +420,7 @@ function mdbTracklist_isCandidateLine( line ) {
     if( line.length > mdbTracklist_maxLineLength ) return false;
     if( /https?:\/\//i.test( line ) ) return false;
 
-    return mdbTracklist_isTrackLine( line ) || mdbTracklist_indexRe.test( line );
+    return mdbTracklist_isTrackLine( line ) || mdbTracklist_indexRe.test( line ) || /^\?+$/.test( line );
 }
 
 // mdbTracklist_joinContinuations
