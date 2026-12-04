@@ -11,6 +11,7 @@ on:
       - 'tests/page_creator_show_categories_test.js'
       - 'tests/soundcloud_metadata_test.js'
       - '.github/workflows/soundcloud-metadata-tests.yml'
+      - 'scripts/studio-ci/**'
   push:
     branches: [main]
     paths:
@@ -23,17 +24,19 @@ on:
       - 'tests/page_creator_show_categories_test.js'
       - 'tests/soundcloud_metadata_test.js'
       - '.github/workflows/soundcloud-metadata-tests.yml'
+      - 'scripts/studio-ci/**'
 permissions:
   contents: read
 jobs:
   offline-regressions:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ format('userscripts-ci-{0}-{1}', github.run_id, github.run_attempt) }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.7.12
+          persist-credentials: false
+      - name: Verify the staged Deno version
+        run: deno --version | grep -F 'deno 2.7.12 '
       - name: Exercise SoundCloud, TrackId.net and toolkit consumers
         run: deno test --allow-read tests/soundcloud_metadata_test.js tests/page_creator_show_categories_test.js
       - name: Check existing Page Creator and tracklist behavior
