@@ -650,6 +650,25 @@ function mixesdbInsourceKeywords( urlStr ) {
     return slug;
 }
 
+// An insource phrase can also match the beginning of another recording's path. Check
+// the actual SoundCloud links, including mirrors in comments and template arguments.
+function mixesdbSoundCloudMirrors( pages, phrase ) {
+    const matches = [];
+    const path = phrase.replace(/\/$/, "");
+    const links = /(?:^|[\s|=[("'>]|<!--)(?:https?:\/\/|\/\/)?(?:(?:www|m)\.)?soundcloud\.com\/([^\s|?#}\]"'<>]+?)\/?(?=$|[\s|?#}\]"'<>)]|-->)/gi;
+    for( const page of pages ) {
+        const revision = page.revisions?.[0];
+        const source = revision?.slots?.main?.content || "";
+        for( const link of source.matchAll( links ) ) {
+            if( link[1] === path ) {
+                matches.push({ pageid: page.pageid, title: page.title, timestamp: revision.timestamp });
+                break;
+            }
+        }
+    }
+    return matches;
+}
+
 // mixesdbInsourceSearch
 // One insource phrase search against the MixesDB API. onDone( searchResults, requestUrl ):
 // searchResults items carry title/pageid/timestamp like the player search's answers
@@ -657,15 +676,18 @@ function mixesdbInsourceKeywords( urlStr ) {
 // request failed. asyncMode=false is for the toolkit's player search flow, whose cleanup
 // timer starts right after the (synchronous) first API answer - the verdict must be in
 // before it does.
-function mixesdbInsourceSearch( phrase, onDone, asyncMode=true ) {
+function mixesdbInsourceSearch( phrase, onDone, asyncMode=true, verifySoundCloud=false ) {
+    // Use the same bounded search as a generator so verification needs no extra requests.
+    const search = 'insource:"' + phrase.replace(/(["\\])/g, "\\$1") + '"';
+    const lookup = verifySoundCloud
+        ? { generator: "search", gsrsearch: search, gsrlimit: 5, prop: "revisions",
+            rvprop: "timestamp|content", rvslots: "main", formatversion: 2 }
+        : { list: "search", srsearch: search, srprop: "timestamp", srlimit: 5 };
     var apiParams = {
             action: "query",
-            list: "search",
-            srprop: "timestamp",
-            srlimit: 5,
             format: "json",
             origin: "*",
-            srsearch: 'insource:"' + phrase.replace(/(["\\])/g, "\\$1") + '"'
+            ...lookup
         },
         requestUrl = "https://www.mixesdb.com/w/api.php?" + $.param( apiParams );
 
@@ -678,7 +700,9 @@ function mixesdbInsourceSearch( phrase, onDone, asyncMode=true ) {
         dataType: "json",
         async: asyncMode,
         success: function( data ) {
-            var searchResults = data?.query?.search;
+            var searchResults = verifySoundCloud
+                ? mixesdbSoundCloudMirrors( data?.query?.pages || [], phrase )
+                : data?.query?.search;
             onDone( Array.isArray( searchResults ) ? searchResults : [], requestUrl );
         },
         error: function( jqXHR, textStatus, errorThrown ) {
@@ -1044,7 +1068,7 @@ function getToolkit_run( thisUrl, type, outputType="detail page", wrapper, inser
                                 usageViaTextSearch = true;
                                 log( "getToolkit_run: player search found nothing, but the page text search found the URL slug on " + resultNum + " page(s)." );
                             }
-                        }, false );
+                        }, false, /^(?:www\.|m\.)?soundcloud\.com$/i.test( domain ) );
                     }
                 }
 

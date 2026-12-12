@@ -223,6 +223,68 @@ Deno.test('toolkit track, URN, playlist and explicit private-share lookups retai
     }
 });
 
+Deno.test('TrackId toolkit rejects SoundCloud path prefixes and retains exact mirrors', () => {
+    const short = 'https://soundcloud.com/benkaczor/ben-kaczor-b2b-ludoviko-at';
+    const long = short + '-ruine-basel-261024';
+    const timestamp = '2026-12-03T21:32:42Z';
+    const page = (pageid, content) => ({
+        pageid, title: 'Mix ' + pageid, revisions: [{ timestamp, slots: { main: { content } } }]
+    });
+    const candidates = [
+        page(637796, '{{Player\n |' + long + '\n}}'),
+        page(790303, '<!--' + short + '-->\n[' + short + '/?utm_source=test mirror]'),
+        page(3, short.replace('soundcloud.com', 'mixcloud.com')),
+        page(4, short + '/another-path'),
+        page(5, short.replace('https://', 'http://www.') + '#t=0:20'),
+    ];
+
+    function lookup(url, pages, indexed = []) {
+        const links = [], requests = [];
+        const $ = () => ({ length: 1, append() {}, each() {}, addClass() {} });
+        $.param = data => new URLSearchParams(data).toString();
+        $.ajax = options => {
+            requests.push(options);
+            assert.equal(options.async, false);
+            if (!options.data) {
+                assert.equal(new URL(options.url).searchParams.get('url'), url.replace('https://', ''));
+                options.success({ mixesdb_player_search: indexed });
+            } else if (options.data.generator === 'search') {
+                assert.equal(options.data.gsrsearch, 'insource:"' + url.split('/').slice(3).join('/') + '"');
+                assert.equal(options.data.rvprop, 'timestamp|content');
+                assert.equal(options.data.rvslots, 'main');
+                assert.equal(options.data.formatversion, 2);
+                options.success({ query: { pages } });
+            } else {
+                options.success({ query: { search: pages } });
+            }
+            return { done() {} };
+        };
+        const globals = read('shared/global.js');
+        const context = vm.createContext({
+            $, visitDomain: 'trackid.net', log() {}, logVar() {}, logFunc() {}, waitForKeyElements() {},
+            window: {}, d: { ready() {} }, mdbTooltip: text => text, array_unique: values => values,
+        });
+        vm.runInContext(globals.slice(globals.indexOf('function getDomain_fromUrlStr('),
+            globals.indexOf('// removeDotsFromUrlSlug')), context);
+        vm.runInContext(toolkit, context);
+        context.makeMixesdbLink_fromId = (id, title, css, when) => {
+            links.push([id, when]);
+            return title;
+        };
+        context.getToolkit(url, 'playerUrl', 'detail page');
+        assert.equal(requests.length, indexed.length ? 1 : 2);
+        return links;
+    }
+
+    assert.deepEqual(lookup(short, candidates.slice(0, 1)), []);
+    assert.deepEqual(lookup(short, [page(6, '<!--' + short + '-->')]), [[6, timestamp]]);
+    assert.deepEqual(lookup(short, candidates), [[790303, timestamp], [5, timestamp]]);
+    assert.deepEqual(lookup(long, candidates), [[637796, timestamp]]);
+    const indexed = [{ pageid: 790303, title: 'Basso', timestamp }];
+    assert.deepEqual(lookup(short, [], indexed), [[790303, timestamp]]);
+    assert.deepEqual(lookup('https://mixcloud.com/artist/some-mix', indexed), [[790303, timestamp]]);
+});
+
 Deno.test('locators keep explicit shares, remove tracking and reject duplicate capabilities', () => {
     const env = environment();
     assert.equal(env.context.scMetadataLocator('https://soundcloud.com/artist/mix?utm_source=x&secret_token=s-shared123#comments'),
