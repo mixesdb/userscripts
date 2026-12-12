@@ -345,3 +345,26 @@ Deno.test('legacy helper bytes and token/comment signatures survive mixed cached
     requests[1].success({collection:[{body:'old signature still works'}]});
     assert.equal(JSON.stringify(comments), '["old signature still works"]');
 });
+
+Deno.test('TrackId keeps the opening unknown but still filters short interior cues', () => {
+    const editor = read('shared/tracklist_editor/funcs.js');
+    const context = vm.createContext({
+        log() {},
+        $: { each: (rows, callback) => rows.forEach((row, index) => callback(index, row)) }
+    });
+    vm.runInContext(editor.slice(editor.indexOf('function make_tlArr(')), context);
+    vm.runInContext(read('shared/tracklist_importer/merge_core.js'), context);
+    vm.runInContext(tid.slice(tid.indexOf('function tidTimestamp('), tid.indexOf('// mdbTid_totalDurSec')), context);
+
+    // Run the actual cleanup between the two Tracklist Editor API calls.
+    const clean = vm.runInContext('(tlApi) => {\n' + tid.slice(tid.indexOf('var tl_arr = make_tlArr( tlApi )'),
+        tid.indexOf('// What the notice above the box')) + '\nreturn tl_fixedCues; }', context);
+    // PHONONS Podcast 007 starts with 02:07 of unidentified audio, rounded down by the API.
+    const first = '# [02] Mr. Cloudy - Therefrom';
+    assert.equal(clean('# [00] ?\n' + first), '[00] ?\n[02] Mr. Cloudy - Therefrom');
+    assert.equal(clean('# [00] ?\n' + first + '\n# [05] ?\n# [06] Other - Track'),
+        '[00] ?\n[02] Mr. Cloudy - Therefrom\n[06] Other - Track');
+    assert.equal(clean('[000] ?\n[002] Artist - Track'), '[000] ?\n[002] Artist - Track');
+    assert.equal(clean('[000] ?\n...\n[010] Artist - Track'), '[000] ?\n...\n[010] Artist - Track');
+    assert.equal(clean('[01] ?\n[02] Artist - Track'), '[02] Artist - Track');
+});
