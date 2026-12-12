@@ -33,6 +33,8 @@ hand – as a mirror on a second `{{Player}}` line, as a URL variant, or inside 
 answers **This player appears on MixesDB** with the same links, instead of wrongly claiming the
 player is unused. The different wording is on purpose: the URL is written on that page but is
 not its indexed player, so give the page a quick look before adding anything.
+For SoundCloud the check uses the entire recording path. Two links from the same uploader
+stay separate even when one starts with the full name of the other.
 
 Player URLs are read out of the page's embedded players, so a SoundCloud, Mixcloud, hearthis.at
 or YouTube widget is recognised wherever it is embedded. SoundCloud track and playlist
