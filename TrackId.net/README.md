@@ -33,10 +33,11 @@ pages:
   ones, so the same hole gets a `...` in the one and none in the other. Lists with fewer than
   three measurable distances keep the fixed spans of two, three resp. four minutes
 
-Tracks whose cue is suspiciously close to the previous one are treated as false positives and
-removed; a **Toggle** button above the box shows the unfiltered version. Once they are gone the
-`...` rows are measured a second time, now on the cues of the list that is actually in the box:
-a `...` whose two neighbouring cues leave no room for another track goes with them. Both
+The opening `[00] ?` stays in the list even when the first identified track rounds down to
+`[02]`. Later `?` rows too close to a neighbouring cue are filtered out. A **Toggle** button
+above the box shows the unfiltered version. After filtering, the script measures the `...`
+rows a second time using the cues of the list that is actually in the box. It removes
+a `...` when the two neighbouring cues leave no room for another track. Both
 readings answer the same question, but the second one has the better numbers – the first is
 taken on TrackId.net's detections, where a detection covers only the piece of audio the
 fingerprint matched and every short `?` row still counts, so it reads a mix as faster than it

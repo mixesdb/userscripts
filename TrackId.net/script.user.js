@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TrackId.net (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.12.1
+// @version      2026.12.12.2
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -1707,6 +1707,17 @@ function tidTotalDuration(root) {
         .closest("div").next(".MuiGrid-item").text());
 }
 
+// The opening "?" already passed the two-minute lead check before the API rounded
+// the first detection to whole minutes. Only later gaps need the short-cue filter.
+function mdbTid_filterShortCues( rows ) {
+    var first = rows[0];
+    addCueDiffs( rows );
+    // tidMarkFalseCues marks row objects in place, so a slice keeps the original cues.
+    var keepOpening = first && first.trackText === "?" && /^0+(:0+){0,2}$/.test( first.cue );
+    tidMarkFalseCues( keepOpening ? rows.slice(1) : rows );
+    return rows;
+}
+
 function tidGapText(times, nextTimes, totalDuration, isLast, unknownThreshold, spanThreshold) {
     if (!times.start || !times.end) return "";
     unknownThreshold = unknownThreshold == null ? (isLast ? 70 : 30) : unknownThreshold;
@@ -2087,7 +2098,7 @@ waitForKeyElements(".mdb-tid-table:not(.mdb-tid-list):not(.tlEditor-processed)",
 
         if( tlApi ) {
             var tl_arr = make_tlArr( tlApi ),
-                tl_arr_fixedCues = tidMarkFalseCues( addCueDiffs( tl_arr ) ),
+                tl_arr_fixedCues = mdbTid_filterShortCues( tl_arr ),
                 tl_arr_noDupes = removeAdjacentDuplicateTracks( tl_arr_fixedCues ),
                 // last, and on the finished rows: the shared gap check needs the list the box
                 // will hold, not the one the "?" rows were still in – see mdbTid_dropRedundantGaps
