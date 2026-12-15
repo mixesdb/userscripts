@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TrackId.net (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.12.2
+// @version      2026.12.15.1
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -1674,7 +1674,8 @@ waitForKeyElements(".mdb-mixesdbLink.lastEdit", function( jNode ) {
 
 // Normalize either m:ss or h:mm:ss; missing/invalid times must not become zero.
 function tidTimestamp(text) {
-    var value = String(text || "").trim();
+    // TrackId's public API includes fractional seconds. The grid truncates them.
+    var value = String(text || "").trim().replace(/\.\d+$/, "");
     if (!/^\d+:[0-5]\d(?::[0-5]\d)?$/.test(value)) return "";
     return value.split(":").length === 2 ? "0:" + value : value;
 }
@@ -1912,21 +1913,68 @@ function mdbTid_totalDurSec() {
 }
 window.mdbTlImporter_durationSec = mdbTid_totalDurSec; // a FUNCTION, so every read is this page's
 
-// waitForKeyElements
+// The last detection pass can be empty. Use the grid row's own detection
+// across completed passes, never another track's timing.
+function tidSingleDetection(stream, row) {
+    if (!Array.isArray(stream.detectionProcesses)) return;
+    for (var pass of stream.detectionProcesses) {
+        if (!pass?.endDate || !Array.isArray(pass.detectionProcessMusicTracks)) continue;
+        var match = pass.detectionProcessMusicTracks.find(track => track?.id != null && String(track.id) === row.id);
+        if (match) return match;
+    }
+}
+
 waitForKeyElements(".mdb-tid-table:not(.mdb-tid-list):not(.tlEditor-processed)", function( jNode ) {
     logFunc( "funcTidTracklist" );
 
-    var tlWrapper = jNode;
+    jNode.addClass("tlEditor-processed");
 
-    tlWrapper.addClass("tlEditor-processed");
+    var rows = $("tbody tr", jNode),
+        times = rows.length === 1 ? tidRowTimes(rows[0]) : null,
+        duration = tidTotalDuration(document),
+        slug = location.pathname.split("/")[2];
+
+    // The editor removes a lone [00] cue and has no duration of its own. Resolve
+    // missing timing BEFORE asking it to format a single identification (#2075).
+    if (!times || (duration && times.start && times.end) || !slug) {
+        renderTidTracklist(jNode, duration, times);
+        return;
+    }
+
+    var generation = mdbPageGeneration;
+    log("Checking TrackId.net for missing timing on " + slug);
+    $.ajax({
+        url: "/api/public/audiostreams/" + slug,
+        dataType: "json",
+        timeout: 5000,
+        complete: function(xhr) {
+            if (!mdbIsCurrentPage(generation) || !jNode[0].isConnected || location.pathname.split("/")[2] !== slug) return;
+
+            // The header may have mounted in the meantime. On failure keep the
+            // page's own evidence, without guessing a gap from the row count.
+            var stream = xhr.responseJSON?.result;
+            duration = duration || tidTotalDuration(document);
+            if (stream && stream.slug === slug) {
+                duration = duration || tidTimestamp(stream.duration);
+                var match = tidSingleDetection(stream, rows[0]);
+                if (match) {
+                    times.start = times.start || tidTimestamp(match.startTime);
+                    times.end = times.end || tidTimestamp(match.endTime);
+                }
+            }
+            renderTidTracklist(jNode, duration, times);
+        }
+    });
+});
+
+function renderTidTracklist(tlWrapper, totalDur, singleTimes) {
 
     // hide banner
     $(".MuiAlert-root.MuiAlert-standardInfo").hide();
     $(".MuiGrid-container.request-summary").css("margin-top", "0");
 
     var heading = $(".MuiGrid-container .MuiGrid-grid-xs-12 p.MuiTypography-body1").first(),
-        mixTitle = heading.text(),
-        totalDur = tidTotalDuration(document);
+        mixTitle = heading.text();
     log(mixTitle);
     logVar( "totalDur", totalDur);
 
@@ -2007,7 +2055,7 @@ waitForKeyElements(".mdb-tid-table:not(.mdb-tid-list):not(.tlEditor-processed)",
             logVar( "label after fixing", label );
         }
 
-        var times = tidRowTimes(this),
+        var times = singleTimes || tidRowTimes(this),
             startTime = times.start,
             startTime_Sec = startTime ? durToSec(startTime) : NaN,
             nextTimes = tidRowTimes(li[i]);
@@ -2158,7 +2206,7 @@ waitForKeyElements(".mdb-tid-table:not(.mdb-tid-list):not(.tlEditor-processed)",
     }
 
     outputTidGenresTextarea();
-});
+}
 
 // The editor and the metadata can mount in either order.
 waitForKeyElements("#tlEditor", function() {
@@ -2807,6 +2855,10 @@ function on_submitrequest() {
 
 /*
  * Changelog
+ *
+ * 2026.12.15.1
+ * Recover missing timing for a single identification before the Tracklist Editor
+ * formats it, so a long unidentified ending keeps its cue and incomplete verdict.
  *
  * 2026.10.25.1
  * SoundCloud metadata and widget lookup now use the server-side metadata boundary.
