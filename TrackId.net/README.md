@@ -33,6 +33,11 @@ pages:
   ones, so the same hole gets a `...` in the one and none in the other. Lists with fewer than
   three measurable distances keep the fixed spans of two, three resp. four minutes
 
+When TrackId.net identifies just one track, the script checks how much of the recording
+remains after it ends. If the page lacks timing information, the script checks TrackId.net's
+recording data before formatting the list. A long unidentified ending keeps the opening
+cue in the box and the feedback marks the list as incomplete.
+
 The opening `[00] ?` stays in the list even when the first identified track rounds down to
 `[02]`. Later `?` rows too close to a neighbouring cue are filtered out. A **Toggle** button
 above the box shows the unfiltered version. After filtering, the script measures the `...`

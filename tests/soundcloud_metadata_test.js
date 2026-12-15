@@ -368,3 +368,105 @@ Deno.test('TrackId keeps the opening unknown but still filters short interior cu
     assert.equal(clean('[000] ?\n...\n[010] Artist - Track'), '[000] ?\n...\n[010] Artist - Track');
     assert.equal(clean('[01] ?\n[02] Artist - Track'), '[02] Artist - Track');
 });
+
+Deno.test('TrackId Rie podcast 041 keeps its opening cue and reports the remaining 61 minutes', () => {
+    const slug = 'aritmia-podcast-041-rie-rumania';
+    const track = {
+        id: 6249779, artist: 'Never Alone In A Dark Room', title: 'Lavander (Original Mix)',
+        label: 'Microgarden lab.', startTime: '00:00:01.6180000', endTime: '00:08:24.6180000'
+    };
+    // The second detection pass is empty. The first accounts for 12% of 1:09:45.
+    const stream = { slug, duration: '01:09:45.4000000', detectionProcesses: [
+        { endDate: '2026-12-07', detectionProcessMusicTracks: [track] },
+        { endDate: '2026-12-09', detectionProcessMusicTracks: [] }
+    ] };
+    const name = 'Never Alone In A Dark Room - Lavander [Microgarden Lab.]';
+    const partial = '[00] ' + name + '\n[09] ?\n...';
+    let range = '0:00:01 – 0:08:24', duration = '', render, lookup, text, feedback;
+    const row = { id: String(track.id), querySelector: selector =>
+        selector.startsWith('.time,') ? { textContent: range } : null };
+    const rows = { length: 1, 0: row, each: callback => callback.call(row) };
+    const node = {
+        0: { isConnected: true }, addClass() { return this; }, before() {}, hide() {}, css() {},
+        first() { return this; }, text: () => '', parent() { return this; }, closest() { return this; },
+        next() { return this; }, attr() { return this; }, data() { return this; },
+        val(value) { text = value; return this; }
+    };
+    const $ = (selector, parent) => {
+        if (selector === 'tr' || selector === 'tbody tr') return rows;
+        if (parent === row) return { length: 1, text: () => track[selector.slice(1)] };
+        return node;
+    };
+    $.each = (items, callback) => items.forEach((item, i) => callback(i, item));
+    const calls = [];
+    $.ajax = options => {
+        assert.equal(options.url, '/api/public/audiostreams/' + slug);
+        lookup = options;
+    };
+    const context = vm.createContext({
+        $, window: {}, ta: '', log() {}, logFunc() {}, logVar() {}, outputTidGenresTextarea() {},
+        document: { querySelectorAll: () => [{ parentElement: { children: [{ tagName: 'SPAN', textContent: duration }] } }] },
+        location: { pathname: '/audiostreams/' + slug },
+        mdbPageGeneration: 1, mdbIsCurrentPage: generation => generation === context.mdbPageGeneration,
+        waitForKeyElements(selector, handler) { render = handler; },
+        fixTLbox(result) { feedback = result; },
+        apiTracklist(input, type) {
+            assert.equal(type, 'trackidNet');
+            calls.push(input);
+            // Recorded trackidNet responses. A lone opening cue is stripped by the editor.
+            const first = '[0:00:01] Never Alone In A Dark Room - Lavander [Microgarden lab.]';
+            if (input === first || input === name) {
+                return { text: name, feedback: { status: 'complete', pass: calls.length } };
+            }
+            assert.ok(input === first + '\n[0:08:24] ?\n...' ||
+                input === first + '\n[00:08:24] ?\n...' || input === partial, input);
+            return { text: partial, feedback: { status: 'incomplete', pass: calls.length } };
+        }
+    });
+    const editor = read('shared/tracklist_editor/funcs.js');
+    const global = read('shared/global.js');
+    vm.runInContext(global.slice(global.indexOf('function durToSec('), global.indexOf('// convertHMS()')), context);
+    vm.runInContext(editor.slice(editor.indexOf('const CC_BRACKETS')), context);
+    vm.runInContext(read('shared/tracklist_importer/merge_core.js'), context);
+    vm.runInContext(tid.slice(tid.indexOf('String.prototype.removeDuplicateNames'), tid.indexOf('function runTrackIdPage(')), context);
+    vm.runInContext(tid.slice(tid.indexOf('function tidTimestamp('), tid.indexOf('// The editor and the metadata')), context);
+
+    // With no readable duration the old handler sent a single row to both API passes.
+    render(node);
+    assert.deepEqual(calls, []);
+    lookup.complete({ responseJSON: { result: stream } });
+    assert.ok(calls[0].endsWith('\n[0:08:24] ?\n...'));
+    assert.equal(calls[1], partial);
+    assert.equal(text, partial);
+    assert.deepEqual(feedback, { status: 'incomplete', pass: 2 });
+
+    calls.length = 0;
+    lookup = null;
+    duration = '1:09:45';
+    range = '0:00:01 – 1:09:45';
+    render(node);
+    assert.equal(lookup, null);
+    assert.equal(text, name);
+    assert.deepEqual(feedback, { status: 'complete', pass: 2 });
+
+    // Missing end in the grid. Recover the matching identification, including
+    // fractional seconds, even though a subsequent detection pass was empty.
+    calls.length = 0;
+    range = '0:00:01';
+    render(node);
+    lookup.complete({ responseJSON: { result: stream } });
+    assert.ok(calls[0].endsWith('\n[00:08:24] ?\n...'));
+    assert.equal(text, partial);
+
+    // No invented end if the request fails, and no render after SPA navigation.
+    calls.length = 0;
+    render(node);
+    lookup.complete({});
+    assert.equal(text, name);
+    assert.deepEqual(feedback, { status: 'complete', pass: 2 });
+    calls.length = 0;
+    render(node);
+    context.mdbPageGeneration++;
+    lookup.complete({ responseJSON: { result: stream } });
+    assert.deepEqual(calls, []);
+});
