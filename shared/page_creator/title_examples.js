@@ -40,6 +40,18 @@ var mdbTitleExamples = [
 
     // Reported from SoundCloud
     {
+        url: "https://soundcloud.com/deraout/mtp-286-medellin-techno",
+        title: "MTP 286 - Medellin Techno Podcast Episodio 286 - Pirick Aydon",
+        channel: "Deraout | Medellín Techno",
+        date: "2025-09-22",
+        known: { "Deraout": "artist" },
+        expectAsked: [ "Pirick Aydon", "Medellin Techno Podcast" ],
+        expectNotAsked: [ "Medellin Techno Podcast Episodio" ],
+        expectArtists: [ "Pirick Aydon" ],
+        expectEntity: "Medellin Techno Podcast 286",
+        expect: "2025-09-22 - Pirick Aydon - Medellin Techno Podcast 286"
+    },
+    {
         url: "https://soundcloud.com/slam_djs/slamradio-513-flavia-laus",
         title: "#SlamRadio - 513 - Flavia Laus",
         channel: "Slam",

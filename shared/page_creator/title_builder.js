@@ -2065,6 +2065,24 @@ function mdbTitle_guestIsName( guest ) {
     return !!guest && !/^[#.\s]*\d{1,5}$/.test( guest ) && !mdbTitle_hasSeriesWord( guest );
 }
 
+// "MTP 286 - Medellin Techno Podcast Episodio 286 - Pirick Aydon" names one
+// episode twice. Only fold the prefix when both the initials and the number
+// agree, so an unrelated credit or a different episode keeps its own lookup.
+function mdbTitle_repeatedPodcastEpisode( bits ) {
+    if( bits.length !== 3 ) return null;
+
+    var prefix = /^([A-Z]{2,}) (\d{1,4})$/.exec( bits[0] );
+    if( !prefix || /^(19|20)\d{2}$/.test( prefix[2] ) ) return null;
+
+    var full = /^(.+ Podcast) Episodio (\d{1,4})$/i.exec( bits[1] );
+    if( !full || full[2] !== prefix[2] || mdbTitle_initialsOf( full[1] ) !== prefix[1] ) return null;
+
+    var guest = mdbTitle_cleanArtist( bits[2] );
+    if( !/\p{L}/u.test( guest ) || !mdbTitle_guestIsName( guest ) || mdbTitle_isStaticName( guest ) ) return null;
+
+    return { show: full[1], number: full[2], guest: guest };
+}
+
 // mdbTitle_guestConnectorParts
 // One CHUNK cut at the verb: "Bassiani invites Victor" -> [ "Bassiani", "Victor" ]. null where
 // the chunk carries no such verb, or where the fences above say the word belongs to a name.
@@ -6310,6 +6328,10 @@ function mdbTitle_titleChunks( playerTitle, username, description, refDate ) {
     var chunks = mdbTitle_traceChunks( joined ),
         kept = [];
 
+    // Look up the series under its full name, without the episode counter.
+    var podcast = !live && mdbTitle_repeatedPodcastEpisode( chunks );
+    if( podcast ) chunks = [ podcast.show + " " + podcast.number, chunks[2] ];
+
     // Where the place group starts in the chunks: everything from the first "@" on is a
     // place, never a possible artist. The candidate roles and the country skip
     // (mdbTitle_categoryCandidates) read this; -1 on a non-live title. Index math is safe:
@@ -7212,9 +7234,22 @@ function buildMixesdbTitle( playerTitle, username, createdAt, releaseDate, known
             }
         }
 
+        // A repeated podcast credit identifies the series even when the guest has
+        // no category yet. Respect a conflicting lookup and leave live sets alone.
+        var tagged = rest.split( mdbTitle_bitSplitRe() ),
+            podcast = rest.indexOf( "@" ) === -1 && mdbTitle_repeatedPodcastEpisode( tagged );
+
+        if( podcast && ( !mdbTitle_knownAs( known, podcast.guest ) ||
+            mdbTitle_knownMatch( known, podcast.guest, [ "artist" ] ) ) ) {
+            return mdbTitle_result( date, podcast.guest, podcast.show,
+                { kind: "number", text: podcast.number }, false, extraArtists, conf, {
+                    artist: "the last title group names the performer",
+                    entity: "the initials and episode number match the full podcast credit"
+                } );
+        }
+
         // "#SlamRadio - 513 - Flavia Laus" names the series and performer explicitly.
         // Read those roles before trying the uploader, who can also play on their own show.
-        var tagged = rest.split( mdbTitle_bitSplitRe() );
         if( tagged.length === 3 && /^#\S+$/.test( tagged[0] ) &&
             /^\d{1,5}$/.test( tagged[1] ) && !/^(19|20)\d{2}$/.test( tagged[1] ) ) {
             var seriesNameInTag = tagged[0].slice( 1 ),
