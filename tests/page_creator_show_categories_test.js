@@ -15,6 +15,53 @@ function editor() {
     return context;
 }
 
+Deno.test('Keep the Monument Podcast title and file the numbered episode under Monument', () => {
+    const pc = editor();
+    const channel = 'MONUMENT';
+    const expected = '2026-11-19 - Audrey Danza - Monument Podcast 545';
+    const known = pc.mdbTitle_categoryCache;
+    const key = pc.mdbTitle_normalizeCompare;
+
+    function checkDraft(source) {
+        const { title } = pc.buildMixesdbTitle(source, channel, '2026-11-19', '', known);
+        assert.equal(title, expected, source);
+        const read = pc.mdbTitle_titleCategories(title);
+        assert.deepEqual(Array.from(read.artists), ['Audrey Danza']);
+        assert.deepEqual(Array.from(pc.mdbPageCreator_entityLookupNames(title, read)), ['Monument']);
+        assert.deepEqual(Array.from(pc.mdbPageCreator_entityCategoriesFor(title, read), entry => entry.name), ['Monument']);
+    }
+
+    checkDraft('MNMT 545 : Audrey Danza');
+    known[key('Monument')] = 'podcast';
+    pc.mdbTitle_channelUrlShows[key(channel)] = { show: 'Monument', type: 'podcast' };
+    for (const source of ['MNMT 545 : Audrey Danza', 'Monument #545 - Audrey Danza',
+        'Audrey Danza - Monument 545', 'Monument Podcast 545 - Audrey Danza']) {
+        checkDraft(source);
+    }
+
+    const info = pc.mdbPageCreator_recentAnalysisFor(expected);
+    assert.equal(info.catTitle, 'Monument');
+    info.entry = { titles: [
+        '2026-12-17 - Anastasia Kristensen - Monument 549',
+        '2026-12-10 - Piante Vive - Monument 548',
+        '2026-12-03 - Setaoc Mass - Monument 547',
+        '2026-11-26 - Sabla - Monument 546',
+        '2026-11-19 - Audrey Danza - Monument 545'
+    ] };
+    assert.equal(pc.mdbPageCreator_refineTitleFromRecent(expected, info).title, expected);
+});
+
+Deno.test('Only a numbered Monument series credit identifies the podcast', () => {
+    const pc = editor();
+    const build = (text, channel = 'MONUMENT') => pc.buildMixesdbTitle(text, channel, '2026-11-19').title;
+    assert.equal(build('The Monument Ensemble - MNMT 025'), '2026-11-19 - The Monument Ensemble - Monument Podcast 025');
+    assert.equal(build('Monument Festival 2026 : Audrey Danza'), '2026 - Audrey Danza @ Monument Festival');
+    assert.doesNotMatch(build('MNMT Recordings 545 - Audrey Danza'), /Monument Podcast/);
+    assert.doesNotMatch(build('Monument 2026 - Audrey Danza'), /Monument Podcast/);
+    assert.doesNotMatch(build('Monument 545 - Audrey Danza', 'Other Channel'), /Monument Podcast/);
+    assert.doesNotMatch(build('Monument - The Party Life 282', 'DJ Fuel'), /Monument Podcast/);
+});
+
 Deno.test('File a repeated podcast episode under the guest and series before and after wiki lookups', () => {
     const pc = editor();
     const channel = 'Deraout | Medellín Techno';
