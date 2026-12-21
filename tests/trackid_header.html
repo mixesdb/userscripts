@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TrackId.net header regression</title>
+<style>
+    /* Signed-in desktop layout from #2129. Only the search area can shrink. */
+    body { margin: 0 24px; }
+    .MuiToolbar-regular { display: flex; width: 100%; justify-content: space-between; }
+    .header-left { flex: 0 0 295px; }
+    .header-mid { display: flex; flex: 1 1 auto; min-width: 0; margin-right: 80px; }
+    .header-mid input { width: 100%; min-width: 0; box-sizing: border-box; }
+    .header-right { display: flex; flex: none; justify-content: flex-end; }
+    .header-right button { width: 44px; }
+    .header-right .account-username { width: 32px; margin-left: 12px; }
+</style>
+<link id="userscript" rel="stylesheet" href="../TrackId.net/script.css">
+<header class="MuiToolbar-root MuiToolbar-regular toolbar-header">
+    <div class="header-left">TrackId.net</div>
+    <div class="header-mid"><input aria-label="Search for tracklists"></div>
+    <div class="header-right">
+        <button class="account-username" aria-label="Open user menu">P</button>
+        <button aria-label="Messages">M</button>
+        <button aria-label="Notifications">N</button>
+        <button aria-label="Help">?</button>
+    </div>
+</header>
+<output id="result">pending</output>
+<script>
+    const sheet = document.querySelector('#userscript').sheet;
+    const search = document.querySelector('header input');
+    function checkHeader() {
+        for (const control of document.querySelectorAll('header button, header input')) {
+            const { x, y, width, height } = control.getBoundingClientRect();
+            if (document.elementFromPoint(x + width / 2, y + height / 2) !== control) return false;
+            control.focus({ preventScroll: true });
+            if (document.activeElement !== control) return false;
+        }
+        return document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+    }
+    sheet.disabled = true;
+    const native = checkHeader();
+    const searchWidth = search.offsetWidth;
+    sheet.disabled = false;
+    const intact = checkHeader() && search.offsetWidth === searchWidth;
+    document.querySelector('#result').textContent =
+        !native ? 'Native header failed' : intact ? 'PASS' : 'Userscript header failed';
+</script>

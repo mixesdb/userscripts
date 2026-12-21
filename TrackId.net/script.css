@@ -181,9 +181,6 @@ table.mdb-tid-table {
 /*
  * Page navigation
  */
-.MuiToolbar-regular .header-right {
-	width: inherit !important;
-}
 .MuiTablePagination-toolbar,
 .MuiTablePagination-toolbar > p,
 .MuiTablePagination-toolbar > div {
