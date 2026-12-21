@@ -22,6 +22,7 @@ only the numeric URL is listed as copy-paste player URL – the same one the Emb
 
 For a title such as `#SlamRadio - 513 - Flavia Laus`, Page Creator credits the named performer when the wiki recognizes the series and artist.
 When a podcast repeats the episode number in its short and full titles, Page Creator can credit a guest who has no artist category yet.
+Numbered episodes from Monument use `Monument Podcast` in the title and `Monument` as the category.
 For a recognized show and station, the draft uses the show category and keeps the station in the mix title.
 
 For tracks the toolkit reports as not on MixesDB yet, the suggested page title and the

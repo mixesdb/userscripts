@@ -1164,6 +1164,10 @@ function mdbPageCreator_exactType( name, types ) {
     } );
 }
 
+function mdbPageCreator_isMonumentEpisode( entity ) {
+    return /^Monument Podcast (?!(?:19|20)\d{2}$)\d{1,4}$/i.test( entity );
+}
+
 // mdbPageCreator_entityCategory
 // MixesDB files every episode of a series under the series itself: "HATE Podcast 173" and
 // "Trommel.038" are both [[Category:HATE Podcast]] / [[Category:Trommel]], and an event keeps
@@ -1182,6 +1186,9 @@ function mdbPageCreator_exactType( name, types ) {
 // front of such a word, so a suggestion never arrives here with one; an EDITED title can, and
 // a category of that name would be the one thing a category line may never be.
 function mdbPageCreator_entityCategory( entity ) {
+    // The series title includes "Podcast", but the wiki files it under Category:Monument.
+    if( mdbPageCreator_isMonumentEpisode( entity ) ) return "Monument";
+
     var cache = ( typeof mdbTitle_categoryCache !== "undefined" && mdbTitle_categoryCache ) ? mdbTitle_categoryCache : {},
         name = String( entity || "" ).replace( /\s*\([^()]*\)\s*$/, "" ).trim();
 
@@ -5106,7 +5113,8 @@ function mdbPageCreator_refineTitleFromRecent( title, info ) {
         return out;
     }
 
-    if( groups.length !== 3 ) return out;
+    // Older siblings spell the series "Monument". Keep the explicit episode title.
+    if( groups.length !== 3 || mdbPageCreator_isMonumentEpisode( groups[2] ) ) return out;
 
     var entityGroup = groups[2],
         base = mdbPageCreator_entityCategory( entityGroup ),

@@ -41,6 +41,11 @@ number match the full podcast title. Page Creator suggests
 `2025-09-22 - Pirick Aydon - Medellin Techno Podcast 286` and files the draft under
 `Pirick Aydon` and `Medellin Techno Podcast`, even if the guest has no artist category yet.
 
+For [`MNMT 545 : Audrey Danza`](https://soundcloud.com/monument-podcast/mnmt-545-audrey-danza),
+Page Creator suggests `2026-11-19 - Audrey Danza - Monument Podcast 545`. The draft keeps
+the original player link and files the episode under `Monument`. Festival sets and
+`MNMT Recordings` on the same channel keep their own titles.
+
 When the title ends in a show and its station, such as `The Black Wine Club Show, Rinse FM`,
 the station stays in the title. The draft files under the show if the wiki recognizes both
 names in those roles and has no category for the combined name.

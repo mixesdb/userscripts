@@ -797,6 +797,20 @@ var mdbTitleExamples = [
         expect: "2026-08-14 - Glia - Frenzy Podcast 233"
     },
     {
+        url: "https://soundcloud.com/monument-podcast/mnmt-545-audrey-danza",
+        title: "MNMT 545 : Audrey Danza",
+        channel: "MONUMENT",
+        date: "2026-11-19",
+        known: {
+            "Monument": "podcast",
+            "MNMT": { matches: [ { title: "Monument", type: "podcast", matchedTitle: "MNMT" } ] },
+            "Audrey Danza": "artist"
+        },
+        expectArtists: [ "Audrey Danza" ],
+        expectEntity: "Monument Podcast 545",
+        expect: "2026-11-19 - Audrey Danza - Monument Podcast 545"
+    },
+    {
         url: "https://soundcloud.com/monument-podcast/mnmt-recordings-adjust-be-s-u",
         title: "MNMT Recordings : Adjust (BE) @ S.U.N Festival – Hungary",
         channel: "MONUMENT",

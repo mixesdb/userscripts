@@ -2065,6 +2065,26 @@ function mdbTitle_guestIsName( guest ) {
     return !!guest && !/^[#.\s]*\d{1,5}$/.test( guest ) && !mdbTitle_hasSeriesWord( guest );
 }
 
+// MONUMENT also carries live sets and MNMT Recordings. Match a whole
+// numbered credit in either position so "Monument" inside a performer's
+// name never gets cut out as the series. Keep the source's episode digits.
+function mdbTitle_monumentEpisode( bits, channel ) {
+    if( bits.length !== 2 || !/^(?:Monument(?: Podcast)?|MNMT)$/i.test( channel ) ) return null;
+
+    var credit = /^(?:MNMT|Monument(?: Podcast)?)(?:\s+| *# *)(\d{1,4})$/i,
+        first = credit.exec( bits[0] ),
+        last = credit.exec( bits[1] );
+
+    if( !!first === !!last ) return null;
+
+    var number = ( first || last )[1],
+        artist = mdbTitle_cleanArtist( first ? bits[1] : bits[0] );
+
+    if( /^(?:19|20)\d{2}$/.test( number ) || !/\p{L}/u.test( artist ) || mdbTitle_isStaticName( artist ) ) return null;
+
+    return { artist: artist, number: number };
+}
+
 // "MTP 286 - Medellin Techno Podcast Episodio 286 - Pirick Aydon" names one
 // episode twice. Only fold the prefix when both the initials and the number
 // agree, so an unrelated credit or a different episode keeps its own lookup.
@@ -7234,11 +7254,21 @@ function buildMixesdbTitle( playerTitle, username, createdAt, releaseDate, known
             }
         }
 
+        var tagged = rest.split( mdbTitle_bitSplitRe() ),
+            noPlaceMarker = rest.indexOf( "@" ) === -1,
+            monument = noPlaceMarker && mdbTitle_monumentEpisode( tagged, channelRaw ),
+            podcast = noPlaceMarker && mdbTitle_repeatedPodcastEpisode( tagged );
+
+        if( monument ) {
+            return mdbTitle_result( date, monument.artist, "Monument Podcast",
+                { kind: "number", text: monument.number }, false, extraArtists, conf, {
+                    artist: "the other title group names the performer",
+                    entity: "the numbered credit on this channel identifies a Monument Podcast episode"
+                } );
+        }
+
         // A repeated podcast credit identifies the series even when the guest has
         // no category yet. Respect a conflicting lookup and leave live sets alone.
-        var tagged = rest.split( mdbTitle_bitSplitRe() ),
-            podcast = rest.indexOf( "@" ) === -1 && mdbTitle_repeatedPodcastEpisode( tagged );
-
         if( podcast && ( !mdbTitle_knownAs( known, podcast.guest ) ||
             mdbTitle_knownMatch( known, podcast.guest, [ "artist" ] ) ) ) {
             return mdbTitle_result( date, podcast.guest, podcast.show,
