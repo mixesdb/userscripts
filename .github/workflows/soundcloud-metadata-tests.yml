@@ -6,6 +6,8 @@ on:
       - 'Mixcloud/script.user.js'
       - 'tests/mixcloud_artwork.html'
       - 'TrackId.net/script.user.js'
+      - 'TrackId.net/script.css'
+      - 'tests/trackid_header.html'
       - 'shared/toolkit/**'
       - 'shared/page_creator/**'
       - 'tests/page_creator_show_categories_test.js'
@@ -19,6 +21,8 @@ on:
       - 'Mixcloud/script.user.js'
       - 'tests/mixcloud_artwork.html'
       - 'TrackId.net/script.user.js'
+      - 'TrackId.net/script.css'
+      - 'tests/trackid_header.html'
       - 'shared/toolkit/**'
       - 'shared/page_creator/**'
       - 'tests/page_creator_show_categories_test.js'
@@ -44,6 +48,10 @@ jobs:
           deno run --allow-read shared/page_creator/title_examples_test.js
           deno run --allow-read shared/page_creator/tracklist_examples_test.js
           deno run --allow-read shared/tracklist_importer/importer_examples_test.js
+      - name: Check TrackId.net header controls in Chrome
+        run: |
+          google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/trackid_header.html" > "$RUNNER_TEMP/trackid-header-result.html"
+          grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/trackid-header-result.html"
       - name: Check Mixcloud artwork in Chrome
         run: |
           google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/mixcloud_artwork.html" > "$RUNNER_TEMP/mixcloud-artwork-result.html"
