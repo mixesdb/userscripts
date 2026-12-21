@@ -36,6 +36,11 @@ For a title such as `#SlamRadio - 513 - Flavia Laus`, the wiki lookup identifies
 the named performer. The suggestion is `2022-09-30 - Flavia Laus - Slam Radio 513`, even
 though Slam uploaded it. If the episode names Slam as the performer, Slam gets the artist credit.
 
+In `MTP 286 - Medellin Techno Podcast Episodio 286 - Pirick Aydon`, the initials and episode
+number match the full podcast title. Page Creator suggests
+`2025-09-22 - Pirick Aydon - Medellin Techno Podcast 286` and files the draft under
+`Pirick Aydon` and `Medellin Techno Podcast`, even if the guest has no artist category yet.
+
 When the title ends in a show and its station, such as `The Black Wine Club Show, Rinse FM`,
 the station stays in the title. The draft files under the show if the wiki recognizes both
 names in those roles and has no category for the combined name.

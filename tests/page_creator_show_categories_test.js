@@ -15,6 +15,44 @@ function editor() {
     return context;
 }
 
+Deno.test('File a repeated podcast episode under the guest and series before and after wiki lookups', () => {
+    const pc = editor();
+    const channel = 'Deraout | Medellín Techno';
+    const show = 'Medellin Techno Podcast';
+    const source = 'MTP 286 - Medellin Techno Podcast Episodio 286 - Pirick Aydon';
+    const known = pc.mdbTitle_categoryCache;
+    known[pc.mdbTitle_normalizeCompare('Deraout')] = 'artist';
+
+    function checkDraft() {
+        const { title } = pc.buildMixesdbTitle(source, channel, '2025-09-22', '', known);
+        assert.equal(title, '2025-09-22 - Pirick Aydon - Medellin Techno Podcast 286');
+        const read = pc.mdbTitle_titleCategories(title);
+        assert.deepEqual(Array.from(read.artists), ['Pirick Aydon']);
+        assert.deepEqual(Array.from(pc.mdbPageCreator_entityCategoriesFor(title, read), entry => entry.name), [show]);
+    }
+
+    checkDraft();
+    known[pc.mdbTitle_normalizeCompare('Pirick Aydon')] = 'artist';
+    known[pc.mdbTitle_normalizeCompare(show)] = 'podcast';
+    pc.mdbTitle_channelUrlShows[pc.mdbTitle_normalizeCompare(channel)] = { show, type: 'podcast' };
+    checkDraft();
+});
+
+Deno.test('Keep ambiguous podcast credits out of the repeated episode rule', () => {
+    const pc = editor();
+    const episode = 'Medellin Techno Podcast Episodio 286';
+    for (const fields of [
+        ['MTX 286', episode, 'Pirick Aydon'],
+        ['MTP 287', episode, 'Pirick Aydon'],
+        ['MTP 2025', 'Medellin Techno Podcast Episodio 2025', 'Pirick Aydon'],
+        ['MTP 286', episode, '???'],
+        ['MTP 286', episode, 'Part 2'],
+        ['MTP 286', episode]
+    ]) {
+        assert.equal(pc.mdbTitle_repeatedPodcastEpisode(fields), null, fields.join(' - '));
+    }
+});
+
 for (const [show, station, type] of [
     ['The 1UP Show', 'Mode London', 'radio'],
     ['The Black Wine Club Show', 'Rinse FM', 'internetradio']

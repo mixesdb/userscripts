@@ -18,6 +18,7 @@ highlighted.
 ### MixesDB Page Creator
 
 For a title such as `#SlamRadio - 513 - Flavia Laus`, Page Creator credits the named performer when the wiki recognizes the series and artist.
+When a podcast repeats the episode number in its short and full titles, Page Creator can credit a guest who has no artist category yet.
 For a recognized show and station, the draft uses the show category and keeps the station in the mix title.
 
 The suggested page title and the **Create** link – see [Page Creator](../shared/page_creator/).
