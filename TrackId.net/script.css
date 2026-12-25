@@ -1,3 +1,14 @@
+/* The same inline status appears under MixesDB players and in the TrackId.net
+   Toolkit. Leave the larger checkmarks in TrackId.net table cells alone. */
+#mdbTrackidCheck-wrapper.integrated img.mdb-checked-icon {
+    display: inline-block !important;
+    width: 14px !important;
+    height: 12px !important;
+    vertical-align: middle;
+    padding: 0;
+    margin: 0 3px 0 0;
+}
+
 #mdbTrackidCheck-wrapper.integrated .hand {
     cursor: inherit !important;
 }
@@ -237,12 +248,6 @@ table.mdb-tid-table {
  * body.mixesdb-com scopes them: this file is loaded on trackid.net too, where .playerWrapper
  * does not exist but a rule with no site in it is a trap for the day it does.
  */
-body.mixesdb-com {
-	& img.mdb-checked-icon {
-		padding-left: 0 !important;
-        margin-right: 0 !important;
-    }
-}
 body.mixesdb-com .playerWrapper .tidLink {
     text-align: right;
 
@@ -253,14 +258,6 @@ body.mixesdb-com .playerWrapper .tidLink {
         height: 14px;
         vertical-align: middle;
         margin-top: -3px;
-    }
-
-    & .mdb-checked-icon {
-        height: 12px;
-        width: auto !important;
-        padding-left: 3px;
-        padding-right: 4px;
-        margin-top: -3px !important;
     }
 
     /* The modal's eye behind each link (shared/mixesdb_modal/): same width:100% fight as the

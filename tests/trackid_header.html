@@ -12,6 +12,7 @@
     .header-right button { width: 44px; }
     .header-right .account-username { width: 32px; margin-left: 12px; }
 </style>
+<link rel="stylesheet" href="../shared/global.css">
 <link id="userscript" rel="stylesheet" href="../TrackId.net/script.css">
 <header class="MuiToolbar-root MuiToolbar-regular toolbar-header">
     <div class="header-left">TrackId.net</div>
@@ -23,6 +24,10 @@
         <button aria-label="Help">?</button>
     </div>
 </header>
+<div id="CatPlayer">
+    <div class="playerWrapper"><div class="tidLink"></div></div>
+</div>
+<div class="mdb-toolkit trackid-net"></div>
 <output id="result">pending</output>
 <script>
     const sheet = document.querySelector('#userscript').sheet;
@@ -41,6 +46,24 @@
     const searchWidth = search.offsetWidth;
     sheet.disabled = false;
     const intact = checkHeader() && search.offsetWidth === searchWidth;
+    // Exercise each site separately with a full-size image so HTML fallback
+    // dimensions cannot mask a regression in the userscript stylesheet.
+    function checkStatus(row) {
+        row.innerHTML = '<span id="mdbTrackidCheck-wrapper" class="integrated">integrated</span>';
+        const height = row.offsetHeight;
+        const icon = new Image(230, 195);
+        icon.className = 'mdb-checked-icon fixedWidth';
+        icon.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="230" height="195"/>';
+        row.firstChild.prepend(icon);
+        const fits = icon.offsetWidth === 14 && icon.offsetHeight === 12 && row.offsetHeight === height;
+        row.replaceChildren();
+        return fits;
+    }
+    document.body.classList.add('mixesdb-com');
+    const player = checkStatus(document.querySelector('.tidLink'));
+    document.body.classList.remove('mixesdb-com');
+    const toolkit = checkStatus(document.querySelector('.mdb-toolkit'));
     document.querySelector('#result').textContent =
-        !native ? 'Native header failed' : intact ? 'PASS' : 'Userscript header failed';
+        !native ? 'Native header failed' : !intact ? 'Userscript header failed' :
+        !player ? 'Player checkmark failed' : !toolkit ? 'Toolkit checkmark failed' : 'PASS';
 </script>
