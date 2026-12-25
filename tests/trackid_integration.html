@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TrackID integration checkmark regression</title>
+<link rel="stylesheet" href="../shared/global.css">
+<link rel="stylesheet" href="../TrackId.net/script.css">
+<style>
+    /* Host responsive image rules must not determine the status row height. */
+    .playerWrapper img, .mdb-toolkit img { width: 100% !important; height: auto !important; }
+</style>
+<body>
+<main></main>
+<div id="tracklist">Tracklist</div>
+<output id="result">pending</output>
+<script src="../shared/jquery-3.7.1.min.js"></script>
+<script src="../shared/waitForKeyElements.js"></script>
+<script src="../shared/global.js"></script>
+<script>
+    async function check(site, container, row, text) {
+        document.body.className = site;
+        document.querySelector('main').innerHTML = `
+            <div class="${container}"><div class="${row}">
+                <span id="mdbTrackidCheck-wrapper" class="integrated">${checkIcon}${text}</span>
+            </div></div>`;
+        const icon = document.querySelector('main img');
+        await icon.decode();
+        const tracklist = document.querySelector('#tracklist');
+        const top = tracklist.offsetTop;
+        const { width, height } = icon.getBoundingClientRect();
+        const em = parseFloat(getComputedStyle(icon).fontSize);
+        icon.remove();
+        if (!width || !height || width > em + 0.5 || height > em || tracklist.offsetTop !== top) {
+            throw new Error(`${site} ${width} × ${height}, tracklist shift ${top - tracklist.offsetTop}px`);
+        }
+    }
+    Promise.resolve()
+        .then(() => check('mixesdb-com', 'playerWrapper', 'tidLink', 'integrated'))
+        .then(() => check('trackid-net', 'mdb-toolkit', 'mdb-mixesdbLink-actionLinks-wrapper',
+            '<label class="hand">TID tracklist is integrated</label>'))
+        .then(() => document.querySelector('#result').textContent = 'PASS')
+        .catch(error => document.querySelector('#result').textContent = error.message);
+</script>
