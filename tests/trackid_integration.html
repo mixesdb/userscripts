@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="img-src 'none'; connect-src 'none'">
+<title>TrackId.net integration saves</title>
+<output id="result">pending</output>
+<div id="detail"></div>
+<table class="mdb-tid-table"><tr><td class="mdbTrackidCheck"></td></tr></table>
+<script src="../shared/jquery-3.7.1.min.js"></script>
+<script>
+    window.onerror = message => document.body.setAttribute("data-script-error", message);
+    const d = $(document);
+    const visitDomain = 'trackid.net', githubPath_raw = '', apiUrl_mw = 'https://www.mixesdb.com/w/api.php';
+    const checkIcon = '<img alt="Checked">', player = 'https://soundcloud.com/mixpak/hipsters-dont-dance?x=1&y=2';
+    const log = () => {}, logVar = log, logFunc = log, loadRawCss = log, onUrlChange = log;
+    const toolkit_tidLastCheckedText = stamp => stamp;
+    const handlers = [], requests = [];
+    const waitForKeyElements = (selector, handler) => {
+        if (selector.includes('mdbTrackidCheck') && selector !== '.mdb-tid-table td.mdbTrackidCheck') {
+            handlers.push(() => $(selector).each((_, element) => handler($(element))));
+        }
+    };
+    const GM_xmlhttpRequest = request => requests.push(request);
+    const pages = [
+        { page_id: 5, lastCheckedAgainstMixesDB: null },
+        { page_id: 131, lastCheckedAgainstMixesDB: null }
+    ];
+    function expect(condition, message) { if (!condition) throw new Error(message); }
+    $.ajax = options => {
+        expect(options.url === apiUrl_mw && options.data.url === player, 'Lookup lost recording parameters');
+        options.success({ mixesdbtrackid: [{ playerurl: player, mixesdbpages: pages }] });
+    };
+</script>
+<script src="../TrackId.net/script.user.js"></script>
+<script>
+    function box(id) {
+        return $('<input type="checkbox" class="mdbTrackidCheck" id="mdbTrackidCheck-label">')
+            .attr('data-tidplayerurl', player).attr('data-mdbpageid', id);
+    }
+    function reload() {
+        $('#detail').empty();
+        for (const id of [5, 131]) {
+            $('<span id="mdbTrackidCheck-wrapper">').hide()
+                .append(box(id), '<label for="mdbTrackidCheck-label">Integrated</label><span class="mdb-tooltip"></span>')
+                .appendTo('#detail');
+        }
+        handlers.forEach(run => run());
+    }
+    const token = 'fixture+&%\\';
+    async function authorize(id) {
+        const get = requests.shift();
+        const url = new URL(get.url);
+        expect(url.origin + url.pathname === apiUrl_mw && url.searchParams.get('meta') === 'tokens' &&
+            url.searchParams.get('assert') === 'user' && get.method === 'GET' && !get.anonymous, 'Expected signed-in token request');
+        get.onload({ status: 200, response: { query: { tokens: { csrftoken: token } } } });
+        await Promise.resolve();
+        const post = requests.shift(), fields = new URLSearchParams(post.data);
+        expect(post.url === apiUrl_mw && post.method === 'POST' && !post.anonymous &&
+            fields.get('token') === token && fields.get('assert') === 'user' && fields.get('action') === 'mixesdbtrackid' &&
+            fields.get('page_id') === String(id) && fields.get('url') === player, 'Wrong mark or session');
+        return post;
+    }
+    async function run() {
+        expect(!document.body.dataset.scriptError, 'Script failed to load');
+        reload();
+        const row = $('#detail > span').last(), input = row.find('input')[0];
+        expect(row.is(':visible'), 'Second mix was never checked');
+        row.find('label')[0].click();
+        input.click();
+        expect(input.disabled && requests.length === 1 && !row.hasClass('integrated'), 'Duplicate or premature mark');
+        const denied = await authorize(131);
+        denied.onload({ status: 200, response: { error: { code: 'playermismatch' } } });
+        await Promise.resolve();
+        expect(!input.checked && !input.disabled && row.find('[role=alert]').text().includes('player'), 'Mismatch looked saved');
+
+        input.click();
+        requests.shift().onload({ status: 200, response: { error: { code: 'assertuserfailed' } } });
+        await Promise.resolve();
+        expect(!input.checked && !input.disabled && !requests.length && row.text().includes('Sign in'), 'Anonymous save');
+        input.click();
+        const protectedMix = await authorize(131);
+        protectedMix.onload({ status: 200, response: { error: { code: 'protectedpage' } } });
+        await Promise.resolve();
+        expect(!input.checked && !input.disabled && row.text().includes('permission'), 'Protected mix looked saved');
+        input.click();
+        const retry = await authorize(131);
+        pages[1].lastCheckedAgainstMixesDB = '2026-12-26 12:00:00';
+        retry.onload({ status: 200, response: { success: { info: 'Successfully linked the url with the page.' } } });
+        await Promise.resolve();
+        expect(row.hasClass('integrated') && !row.find('input, [role=alert]').length, 'Retry failed');
+        const cell = $('td').append(box(5));
+        reload();
+        expect($('#detail > span').last().hasClass('integrated') && $('#detail > span').first().find('input').length === 1,
+            'Reload mixed up the two mixes');
+        const tableInput = cell.find('input')[0];
+        for (const fail of [r => r.ontimeout(), r => r.onload({ status: 200, response: {} }),
+            r => r.onload({ status: 503, response: null })]) {
+            tableInput.click();
+            fail(await authorize(5));
+            await Promise.resolve();
+            expect(!tableInput.disabled && !tableInput.checked && cell.find('[role=alert]').length === 1, 'Table could not retry');
+        }
+        tableInput.click();
+        (await authorize(5)).onload({ status: 200, response: { success: { info: 'Saved' } } });
+        await Promise.resolve();
+        expect(cell.find('a[href$="curid=5"] img').length === 1 && !cell.find('input, [role=alert]').length, 'Table mark missing');
+        expect(!$('#detail, td').text().includes(token), 'Exposed token');
+    }
+    run().then(() => $('#result').text('PASS')).catch(e => $('#result').text(e.message));
+</script>

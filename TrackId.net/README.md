@@ -123,6 +123,11 @@ A **TID tracklist is integrated** checkbox next to the MixesDB page link records
 tracklist has been carried over. Pages already marked show a check mark and how long ago that
 happened.
 
+Sign in to MixesDB and allow the userscript to connect to `www.mixesdb.com` if prompted.
+You need permission to edit the mix, and its player must match the recording. If MixesDB
+doesn’t confirm the save, the checkbox clears and a message explains what to check before
+trying again.
+
 The checkbox ticks itself when the [Tracklist Importer](../shared/tracklist_importer/) finds
 this tracklist on the mix page already – the **Identical** note in the same row (the same list
 on both sides) or the **Nothing to add** one (the page carries more on top of it), which fades
