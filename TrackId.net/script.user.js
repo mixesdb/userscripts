@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TrackId.net (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.26.1
+// @version      2026.12.27.1
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -44,7 +44,7 @@
  * after the frame opt-out below, so foreign frames stay untouched
  *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
-var cacheVersion = 228,
+var cacheVersion = 229,
     scriptName = "TrackId.net";
 window.scriptName = scriptName; // toolkit.js reads this global directly
 window.cacheVersion = cacheVersion; // same reason: the @require'd shared files cache-bust their own CSS with it
@@ -131,6 +131,19 @@ if( window.self !== window.top && !tidInModal ) {
  * Loading CSS
  *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+
+// The embedded checkmark is 230 × 195. Size it before the remote stylesheets
+// arrive so neither the mix page nor Toolkit jumps when the lookup finishes.
+$("<style>").text(`
+#mdbTrackidCheck-wrapper.integrated img.mdb-checked-icon {
+    display: inline-block !important;
+    width: 1em !important;
+    height: auto !important;
+    vertical-align: middle;
+    margin: 0 3px 0 0;
+    padding: 0;
+}
+`).appendTo(document.head);
 
 loadRawCss( githubPath_raw + "shared/global.css?v-" + scriptName + "_" + cacheVersion );
 loadRawCss( githubPath_raw + "shared/page_creator/page_creator.css?v-" + scriptName + "_" + cacheVersion );
@@ -497,7 +510,7 @@ if( visitDomain == "mixesdb.com" ) {
                                 tidLink += tidLink_modalEye( trackidurl );
 
                                 if( lastCheckedAgainstMixesDB ) {
-                                    tidLink += ' <span id="mdbTrackidCheck-wrapper" class="integrated" style="max-height:15px">'+checkIcon+'integrated</span>';
+                                    tidLink += ' <span id="mdbTrackidCheck-wrapper" class="integrated">'+checkIcon+'integrated</span>';
                                     tidLink += ' ' + toolkit_tidLastCheckedText( lastCheckedAgainstMixesDB );
                                 } else {
                                     tidLink += ' (not integrated yet)';
