@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TrackId.net (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.25.1
+// @version      2026.12.27.1
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -22,8 +22,13 @@
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/page_creator/page_creator.js?v_134
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/SoundCloud/api_funcs.v2.js?v-TrackId.net_2
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/Tracklist_Cue_Switcher/script.funcs.js?v_2
-// @include      http*trackid.net*
-// @include      http*mixesdb.com/w/*
+// @match        https://trackid.net/*
+// @match        https://www.trackid.net/*
+// @match        https://mixesdb.com/w/*
+// @match        https://www.mixesdb.com/w/*
+// @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      www.mixesdb.com
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=trackid.net
 // @run-at       document-end
 // ==/UserScript==
@@ -126,6 +131,19 @@ if( window.self !== window.top && !tidInModal ) {
  * Loading CSS
  *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+
+// The embedded checkmark is 230 × 195. Size it before the remote stylesheets
+// arrive so neither the mix page nor Toolkit jumps when the lookup finishes.
+$("<style>").text(`
+#mdbTrackidCheck-wrapper.integrated img.mdb-checked-icon {
+    display: inline-block !important;
+    width: 1em !important;
+    height: auto !important;
+    vertical-align: middle;
+    margin: 0 3px 0 0;
+    padding: 0;
+}
+`).appendTo(document.head);
 
 loadRawCss( githubPath_raw + "shared/global.css?v-" + scriptName + "_" + cacheVersion );
 loadRawCss( githubPath_raw + "shared/page_creator/page_creator.css?v-" + scriptName + "_" + cacheVersion );
@@ -373,17 +391,14 @@ if( visitDomain == "mixesdb.com" ) {
             return;
         }
 
-        // @include is http*mixesdb.com/w/* and therefore looser than a MediaWiki page - say so
-        // instead of throwing on the first mw.config.get()
-        if( typeof mw == "undefined" ) {
-            log( "No mw.config on this page." );
-            return;
-        }
+        // The request grant puts this script in a sandbox. Read the wiki's
+        // page configuration from the page window only on MixesDB.
+        var config = ( typeof unsafeWindow !== "undefined" ? unsafeWindow : window ).mw?.config;
+        if( !config ) return;
 
-        // Prepare variables to check if we're on a mix page etc.
-        var wgNamespaceNumber = mw.config.get("wgNamespaceNumber"),
-            wgTitle = mw.config.get("wgTitle"),
-            wgPageName = mw.config.get("wgPageName"),
+        var wgNamespaceNumber = config.get("wgNamespaceNumber"),
+            wgTitle = config.get("wgTitle"),
+            wgPageName = config.get("wgPageName"),
             isMixPage = ( wgNamespaceNumber == 0 && wgTitle != "Main Page" ),
             isExplorerMixes = ( wgNamespaceNumber == 4 && wgPageName == "MixesDB:Explorer/Mixes" );
 
@@ -522,11 +537,6 @@ if( visitDomain == "mixesdb.com" ) {
  *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-/*
- * checkTidIntegration
- * save action: the mix page reference takes params page_id, dbKey, title
- */
-
 function getMixesdbTrackIdPages( data ) {
     var resultItems = ( data && Array.isArray( data.mixesdbtrackid ) ) ? data.mixesdbtrackid : [];
 
@@ -561,148 +571,125 @@ function markTidIntegrationWrapperIntegrated( wrapper, lastCheckedAgainstMixesDB
     wrapper.addClass("integrated").show();
 }
 
-function checkTidIntegration( tidPlayerUrl="", mdbPageId="", action="", wrapper="", target="audiostream page" ) {
-    logFunc( "checkTidIntegration" );
-    logVar( "action", action );
-    logVar( "tidPlayerUrl", tidPlayerUrl );
-    logVar( "mdbPageId", mdbPageId );
-    logVar( "target", target );
-    logVar( "wrapper.length", wrapper.length );
-    logVar( "wrapper.classes", wrapper.attr("class") );
-    logVar( "wrapper", wrapper.html() );
+function checkTidIntegration( tidPlayerUrl, mdbPageId, wrapper ) {
+    $.ajax({
+        url: apiUrl_mw,
+        data: { action: "mixesdbtrackid", format: "json", url: tidPlayerUrl },
+        dataType: "json",
+        success: function( data ) {
+            if( data?.error?.code == "notfound" && !wrapper.hasClass( "integrated" ) ) {
+                wrapper.text( "Marking this as integrated is not possible yet." ).show();
+                return;
+            }
 
-    if( tidPlayerUrl && tidPlayerUrl != "" && typeof(tidPlayerUrl) !== "undefined" && tidPlayerUrl != "undefined" ) {
-        var apiQueryUrl_check = apiUrl_mw;
-        apiQueryUrl_check += "?action=mixesdbtrackid";
-        apiQueryUrl_check += "&format=json";
-        apiQueryUrl_check += "&url=" + tidPlayerUrl;
+            var page = getMixesdbTrackIdPageById( data, mdbPageId );
+            if( page?.lastCheckedAgainstMixesDB ) {
+                markTidIntegrationWrapperIntegrated( wrapper, page.lastCheckedAgainstMixesDB );
+            } else {
+                wrapper.show();
+            }
+        }
+    });
+}
 
-        var apiQueryUrl_save = apiQueryUrl_check + "&page_id=" + mdbPageId;
-
-        // waiter
-        if( target == "table" ) {
-            var waiter = $("waiter", wrapper);
+// Keep public lookups anonymous. Use the manager's cookie jar for the token
+// and the write so both requests share the editor's MixesDB session.
+function tidIntegrationRequest( fields ) {
+    return new Promise(function( resolve, reject ) {
+        if( typeof GM_xmlhttpRequest !== "function" ) {
+            reject( new Error( "Allow the userscript to connect to www.mixesdb.com and try again." ) );
+            return;
         }
 
-        // by action
-        switch( action ) {
-            // check
-            case "check":
-                logVar( "apiQueryUrl_check", apiQueryUrl_check );
+        var body = new URLSearchParams( { format: "json", assert: "user", ...fields } ).toString(),
+            saving = fields.action == "mixesdbtrackid";
 
-                $.ajax({
-                    url: apiQueryUrl_check,
-                    type: 'get', /* GET on checking */
-                    dataType: 'json',
-                    async: true,
-                    beforeSend: function() {
-                        log( "mdbTrackidCheck check request started" );
-                    },
-                    success: function(data, textStatus, jqXHR) {
-                        log( "mdbTrackidCheck check request success" );
-                        logVar( "check textStatus", textStatus );
-                        logVar( "check httpStatus", jqXHR.status );
-                        logVar( "check response", data );
-                        // avoid undefined error
-                        if( data.error && data.error.code == "notfound" ) {
-                            if( target == "audiostream page" ) {
-                                wrapper.html('Marking this as integrated is not possible yet.').show();
-                            }
-                            if( target == "table" ) {
-                                waiter.remove();
-                                wrapper.append( '<span class="tooltip-title" title="TrackId.net page not found (recently created?)">&ndash;</span>' );
-                            }
-                        // if no error
-                        } else {
-                            var checkedPage = getMixesdbTrackIdPageById( data, mdbPageId ),
-                                checked_pageId = checkedPage ? checkedPage.page_id : "";
-
-                            if( checkedPage ) {
-                                var lastCheckedAgainstMixesDB = checkedPage.lastCheckedAgainstMixesDB;
-
-                                if( lastCheckedAgainstMixesDB != null ) {
-                                    log( "Is marked as integrated (mdbPageId: " +mdbPageId+ ")" );
-                                    markTidIntegrationWrapperIntegrated( wrapper, lastCheckedAgainstMixesDB );
-                                } else {
-                                    wrapper.show();
-                                }
-
-                            } else {
-                                // audiostream page
-                                if( target == "audiostream page" ) {
-                                    log( "Not saved as integrated (mdbPageId: " +mdbPageId+ ")" );
-
-                                    $("input", wrapper).removeAttr("checked").prop('checked', false);
-
-                                    wrapper.show();
-                                }
-
-                                // tables
-                                if( target == "table" ) {
-                                    renderTableTrackIdCheckResult( tidPlayerUrl, wrapper, data, waiter );
-                                }
-                            }
-                        }
-                    },
-                    error: function(jqXHR, textStatus, errorThrown) {
-                        log( "mdbTrackidCheck check request error" );
-                        logVar( "check textStatus", textStatus );
-                        logVar( "check errorThrown", errorThrown );
-                        logVar( "check httpStatus", jqXHR.status );
-                        logVar( "check responseText", jqXHR.responseText );
-                    },
-                    complete: function(jqXHR, textStatus) {
-                        log( "mdbTrackidCheck check request complete" );
-                        logVar( "check complete textStatus", textStatus );
-                        logVar( "check complete httpStatus", jqXHR.status );
-                        logVar( "wrapper.classes after check", wrapper.attr("class") );
-                        logVar( "wrapper after check", wrapper.html() );
-                    }
-                });
-                break;
-
-            // save
-            case "save":
-                //logVar( "apiQueryUrl_save", apiQueryUrl_save );
-
-                // confirm, disable input
-                logVar( "apiQueryUrl_save", apiQueryUrl_save );
-
-                $.ajax({
-                    url: apiQueryUrl_save,
-                    type: 'post', /* POST on saving */
-                    dataType: 'json',
-                    async: true,
-                    beforeSend: function() {
-                        log( "mdbTrackidCheck save request started" );
-                    },
-                    success: function(data, textStatus, jqXHR) {
-                        log( "mdbTrackidCheck save request success" );
-                        logVar( "save textStatus", textStatus );
-                        logVar( "save httpStatus", jqXHR.status );
-                        logVar( "save response", data );
-                        if( target == "audiostream page" ) {
-                            markTidIntegrationWrapperIntegrated( wrapper );
-                        }
-                        checkTidIntegration( tidPlayerUrl, mdbPageId, "check", wrapper, target );
-                    },
-                    error: function(jqXHR, textStatus, errorThrown) {
-                        log( "mdbTrackidCheck save request error" );
-                        logVar( "save textStatus", textStatus );
-                        logVar( "save errorThrown", errorThrown );
-                        logVar( "save httpStatus", jqXHR.status );
-                        logVar( "save responseText", jqXHR.responseText );
-                    },
-                    complete: function(jqXHR, textStatus) {
-                        log( "mdbTrackidCheck save request complete" );
-                        logVar( "save complete textStatus", textStatus );
-                        logVar( "save complete httpStatus", jqXHR.status );
-                        logVar( "wrapper.classes after save", wrapper.attr("class") );
-                        logVar( "wrapper after save", wrapper.html() );
-                    }
-                });
-                break;
+        function failed() {
+            reject( new Error( "Could not reach MixesDB. Check your connection and try again." ) );
         }
+
+        GM_xmlhttpRequest({
+            method: saving ? "POST" : "GET",
+            url: saving ? apiUrl_mw : apiUrl_mw + "?" + body,
+            headers: saving ? { "Content-Type": "application/x-www-form-urlencoded" } : {},
+            data: saving ? body : null,
+            anonymous: false,
+            responseType: "json",
+            timeout: 15000,
+            onerror: failed,
+            onabort: failed,
+            ontimeout: failed,
+            onload: function( response ) {
+                var data = response.response;
+                if( data?.error ) {
+                    reject( new Error( tidIntegrationError( data.error ) ) );
+                } else if( response.status != 200 || !data ) {
+                    reject( new Error( "MixesDB did not confirm the request. Try again." ) );
+                } else {
+                    resolve( data );
+                }
+            }
+        });
+    });
+}
+
+function tidIntegrationError( error ) {
+    switch( error.code ) {
+        case "assertuserfailed":
+        case "mustbeloggedin":
+        case "badtoken":
+            return "Sign in to MixesDB and try again.";
+        case "protectedpage":
+        case "permissiondenied":
+            return "You need permission to edit this mix on MixesDB.";
+        case "playermismatch":
+            return "This recording does not match a player on that mix. Check the MixesDB page.";
+        default:
+            return error.info || "MixesDB could not save the mark. Try again.";
+    }
+}
+
+async function saveTidIntegration( input, wrapper, table ) {
+    if( !input.prop( "checked" ) || input.prop( "disabled" ) ) return;
+
+    var tidPlayerUrl = input.attr( "data-tidplayerurl" ),
+        mdbPageId = input.attr( "data-mdbpageid" );
+
+    input.prop( "disabled", true );
+    wrapper.find( ".mdb-tid-save-error" ).remove();
+
+    try {
+        if( visitDomain != "trackid.net" || tidInModal || !/^[1-9]\d*$/.test( mdbPageId ) ||
+            !/^https?:\/\//.test( tidPlayerUrl ) ) {
+            throw new Error( "Open the recording on TrackId.net and check the linked mix." );
+        }
+
+        var tokens = await tidIntegrationRequest( { action: "query", meta: "tokens", type: "csrf" } ),
+            token = tokens.query?.tokens?.csrftoken;
+
+        if( typeof token !== "string" || !token || token == "+\\" ) {
+            throw new Error( "Sign in to MixesDB and try again." );
+        }
+
+        var result = await tidIntegrationRequest( {
+            action: "mixesdbtrackid", url: tidPlayerUrl, page_id: mdbPageId, token: token
+        } );
+        if( !result.success?.info ) {
+            throw new Error( "MixesDB did not confirm the save. Try again." );
+        }
+    } catch( error ) {
+        input.prop( "checked", false ).prop( "disabled", false );
+        $( '<span class="mdb-tid-save-error" role="alert">' )
+            .css( "white-space", "normal" ).text( " " + error.message ).appendTo( wrapper );
+        return;
+    }
+
+    if( table ) {
+        input.replaceWith( $( '<a target="_top">' )
+            .attr( "href", "https://www.mixesdb.com/w/?curid=" + mdbPageId ).append( checkIcon ) );
+    } else {
+        markTidIntegrationWrapperIntegrated( wrapper );
+        checkTidIntegration( tidPlayerUrl, mdbPageId, wrapper );
     }
 }
 
@@ -1001,28 +988,22 @@ function flushTableTidIntegrationChecks() {
 /*
  * mdbTrackidCheck-wrapper
  */
-waitForKeyElements("#mdbTrackidCheck-wrapper", function( jNode ) {
-    // vars
-    var input_mdbTrackidCheck = $("input.mdbTrackidCheck", jNode),
-        input_checked = input_mdbTrackidCheck.attr("checked"),
-        tidPlayerUrl = input_mdbTrackidCheck.attr("data-tidplayerurl"),
-        mdbPageId = input_mdbTrackidCheck.attr("data-mdbpageid");
+// The toolkit repeats the wrapper and label IDs for every mix using a player.
+// Match all rows and give each label its own checkbox before showing the row.
+var tidCheckNumber = 0;
+waitForKeyElements('[id="mdbTrackidCheck-wrapper"]', function( jNode ) {
+    var input = $("input.mdbTrackidCheck", jNode),
+        tidPlayerUrl = input.attr( "data-tidplayerurl" ),
+        mdbPageId = input.attr( "data-mdbpageid" );
 
-    logVar( "input_checked", input_checked );
-    logVar( "tidPlayerUrl", tidPlayerUrl );
-    logVar( "mdbPageId", mdbPageId );
+    if( !tidPlayerUrl || tidPlayerUrl == "undefined" || !mdbPageId ) return;
 
-    // on load, check
-    checkTidIntegration( tidPlayerUrl, mdbPageId, "check", jNode, "audiostream page" );
-
-    // on click, save
-    input_mdbTrackidCheck.on( "click", function() {
-        logFunc( "mdbTrackidCheck on click" );
-
-        // mark as checked
-        if( input_checked != "checked" && tidPlayerUrl && mdbPageId ) {
-            checkTidIntegration( tidPlayerUrl, mdbPageId, "save", jNode, "audiostream page" );
-        }
+    var inputId = "mdbTrackidCheck-label-" + ++tidCheckNumber;
+    input.attr( "id", inputId );
+    jNode.find( "label" ).attr( "for", inputId );
+    checkTidIntegration( tidPlayerUrl, mdbPageId, jNode );
+    input.on( "click", function() {
+        saveTidIntegration( input, jNode, false );
     });
 });
 
@@ -1034,17 +1015,8 @@ waitForKeyElements(".mdb-tid-table td.mdbTrackidCheck", function( jNode ) {
 });
 
 waitForKeyElements(".mdb-tid-table td.mdbTrackidCheck input[type=checkbox]", function( jNode ) {
-    var wrapper = jNode.closest("td.mdbTrackidCheck"),
-        tidPlayerUrl = jNode.attr("data-tidplayerurl"),
-        mdbPageId = jNode.attr("data-mdbpageid");
-
     jNode.on( "click", function() {
-        logVar( "tidPlayerUrl", tidPlayerUrl );
-        logVar( "mdbPageId", mdbPageId );
-
-        if( tidPlayerUrl != "undefined" && mdbPageId != "undefined" ) {
-            checkTidIntegration( tidPlayerUrl, mdbPageId, "save", wrapper, "table" );
-        }
+        saveTidIntegration( jNode, jNode.closest("td.mdbTrackidCheck"), true );
     });
 });
 
@@ -2807,6 +2779,10 @@ function on_submitrequest() {
 
 /*
  * Changelog
+ *
+ * 2026.12.26.1
+ * Save integration marks with the editor's MixesDB session. Keep the checkbox
+ * available and explain what went wrong if MixesDB does not confirm the save.
  *
  * 2026.10.25.1
  * SoundCloud metadata and widget lookup now use the server-side metadata boundary.

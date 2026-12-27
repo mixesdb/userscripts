@@ -2,17 +2,6 @@
     cursor: inherit !important;
 }
 
-/* Both the mix link and Toolkit replace the checkbox with a 230 × 195 image.
-   Keep it inline even when the host page forces responsive image sizes. */
-#mdbTrackidCheck-wrapper.integrated img.mdb-checked-icon {
-    display: inline-block !important;
-    width: 1em !important;
-    height: auto !important;
-    vertical-align: middle;
-    margin: 0 3px 0 0;
-    padding: 0;
-}
-
 /*
  * Font size of inserted elements weird
  * Buggy if set to body globally
