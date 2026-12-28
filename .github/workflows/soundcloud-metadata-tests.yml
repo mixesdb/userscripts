@@ -9,6 +9,8 @@ on:
       - 'TrackId.net/script.css'
       - 'tests/trackid_header.html'
       - 'tests/trackid_checkmark.html'
+      - 'tests/trackid_startup.html'
+      - 'shared/mixesdb_modal/**'
       - 'tests/trackid_integration.html'
       - 'shared/toolkit/**'
       - 'shared/page_creator/**'
@@ -26,6 +28,8 @@ on:
       - 'TrackId.net/script.css'
       - 'tests/trackid_header.html'
       - 'tests/trackid_checkmark.html'
+      - 'tests/trackid_startup.html'
+      - 'shared/mixesdb_modal/**'
       - 'tests/trackid_integration.html'
       - 'shared/toolkit/**'
       - 'shared/page_creator/**'
@@ -56,10 +60,12 @@ jobs:
         run: |
           google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/trackid_header.html" > "$RUNNER_TEMP/trackid-header-result.html"
           grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/trackid-header-result.html"
-      - name: Check the inline TrackId.net status on both sites in Chrome
+      - name: Check TrackId.net startup and Toolkit icons in Chrome
         run: |
-          google-chrome --headless --disable-gpu --virtual-time-budget=2000 --dump-dom "file://$PWD/tests/trackid_checkmark.html" > "$RUNNER_TEMP/trackid-checkmark-result.html"
-          grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/trackid-checkmark-result.html"
+          for fixture in trackid_startup trackid_checkmark; do
+            google-chrome --headless --disable-gpu --virtual-time-budget=2500 --dump-dom "file://$PWD/tests/$fixture.html" > "$RUNNER_TEMP/$fixture.html"
+            grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/$fixture.html"
+          done
       - name: Check TrackId.net integration saves in Chrome
         run: |
           google-chrome --headless --disable-gpu --dump-dom "file://$PWD/tests/trackid_integration.html" > "$RUNNER_TEMP/trackid-integration-result.html"

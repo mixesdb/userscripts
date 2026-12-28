@@ -1,11 +1,11 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>TrackID integration checkmark regression</title>
+<meta http-equiv="Content-Security-Policy" content="img-src data:; frame-src 'none'; connect-src 'none'">
+<title>TrackID integration icons and startup</title>
 <link rel="stylesheet" href="../shared/global.css">
 <link rel="stylesheet" href="../TrackId.net/script.css">
 <style>
-    /* Responsive host rules must not determine the status row height. */
-    .playerWrapper img, .mdb-toolkit img { width: 100% !important; height: auto !important; }
+    .playerWrapper img, .mdb-toolkit img, .mdb-toolkit svg { width: 100% !important; height: auto !important; }
 </style>
 <main></main>
 <div id="tracklist">Tracklist</div>
@@ -13,43 +13,75 @@
 <script src="../shared/jquery-3.7.1.min.js"></script>
 <script src="../shared/waitForKeyElements.js"></script>
 <script src="../shared/global.js"></script>
+<script src="../shared/mixesdb_modal/funcs.js"></script>
+<script src="../shared/toolkit/funcs.v2.js"></script>
 <script>
-    // Use local copies of the asynchronously fetched stylesheets.
+    // The blue preview must fit even when the separate modal CSS never loads.
     loadRawCss = () => {};
+    const player = 'https://soundcloud.com/isburning/xdb-live-at-nye-isburning-at-tillatec-9';
+    const page = { page_id: 797808, lastCheckedAgainstMixesDB: null };
+    const main = document.querySelector('main');
+    const tracklist = document.querySelector('#tracklist');
+    const result = document.querySelector('#result');
+    $.ajax = options => {
+        if (options.data?.action === 'mixesdbtrackid' && options.data.url === player) {
+            options.success({ mixesdbtrackid: [{ playerurl: player, mixesdbpages: [page] }] });
+        }
+    };
+    // A failure inserting a style during startup must not prevent the lookup.
+    const append = document.head.appendChild;
+    document.head.appendChild = function(node) {
+        if (node.nodeName === 'STYLE') throw new Error('No style insertion during startup');
+        return append.call(this, node);
+    };
 </script>
 <script src="../TrackId.net/script.user.js"></script>
 <script>
-    async function check(site, contents) {
-        document.body.className = site;
-        document.querySelector('main').innerHTML = contents;
-        const icon = document.querySelector('main img');
+    document.head.appendChild = append;
+    function render() {
+        main.innerHTML = `<a href="${player}"><img class="artwork" alt=""></a>
+            <div class="mdb-toolkit trackid-net"><div class="mdb-toolkit-usageLink used"></div></div>`;
+        main.querySelector('.used').innerHTML = makeMixesdbLink_fromId(797808, 'XDB', '', '', '', 'trackid.net');
+        return main.querySelector('#mdbTrackidCheck-wrapper');
+    }
+    async function check(icon) {
         await icon.decode();
-        const tracklist = document.querySelector('#tracklist');
         const top = tracklist.offsetTop;
         const { width, height } = icon.getBoundingClientRect();
         const em = parseFloat(getComputedStyle(icon.parentElement).fontSize);
         icon.remove();
         if (Math.abs(width - em) > 0.5 || !height || height > em || tracklist.offsetTop !== top) {
-            throw new Error(`${site} ${width} × ${height}, tracklist shift ${top - tracklist.offsetTop}px`);
+            throw new Error(`${document.body.className} ${width} × ${height}, tracklist shift ${top - tracklist.offsetTop}px`);
         }
     }
     async function run() {
+        const unmarked = render();
+        // Let the real waitForKeyElements handler pick up each newly rendered row.
+        await new Promise(resolve => setTimeout(resolve, 400));
+        if (!unmarked.querySelector('input:enabled')?.offsetWidth) throw new Error('Integration checkbox missing');
+        const eye = main.querySelector('.mdb-modalEye');
+        const rect = eye.querySelector('svg').getBoundingClientRect();
+        if (eye.href !== 'https://www.mixesdb.com/w/?curid=797808' || rect.width !== 17 || rect.height !== 17) {
+            throw new Error(`Preview eye ${rect.width} × ${rect.height}`);
+        }
+        page.lastCheckedAgainstMixesDB = '2026-12-27 22:03:00';
+        const marked = render();
+        await new Promise(resolve => setTimeout(resolve, 400));
+        const icon = marked.querySelector('img.mdb-checked-icon');
         for (const pending of [true, false]) {
             for (const link of document.querySelectorAll('link')) link.sheet.disabled = pending;
-            await check('mixesdb-com', `
-                <div class="playerWrapper"><div class="tidLink">
-                    <span id="mdbTrackidCheck-wrapper" class="integrated">${checkIcon}integrated</span>
-                </div></div>`);
-            await check('trackid-net', `
-                <div class="mdb-toolkit trackid-net"><div class="mdb-toolkit-usageLink used">
-                    <span class="mdb-mixesdbLink-actionLinks-wrapper">
-                        <span id="mdbTrackidCheck-wrapper" class="integrated">${checkIcon}<label class="hand">TID tracklist is integrated</label></span>
-                    </span>
-                </div></div>`);
+            document.body.className = 'trackid-net';
+            marked.prepend(icon);
+            await check(icon);
+            document.body.className = 'mixesdb-com';
+            const row = $('<div class="playerWrapper"><div class="tidLink"><span class="integrated">integrated</span></div></div>');
+            $(main).append(row);
+            row.find('span').prepend(icon);
+            await check(icon);
+            row.remove();
         }
-        document.querySelector('main').innerHTML = `<table class="mdb-tid-table"><tr><td>${checkIcon}</td></tr></table>`;
-        if (document.querySelector('td img').offsetWidth !== 20) throw new Error('Table icon changed');
+        main.innerHTML = `<table class="mdb-tid-table"><tr><td>${checkIcon}</td></tr></table>`;
+        if (main.querySelector('td img').offsetWidth !== 20) throw new Error('Table icon changed');
     }
-    run().then(() => document.querySelector('#result').textContent = 'PASS')
-        .catch(error => document.querySelector('#result').textContent = error.message);
+    run().then(() => result.textContent = 'PASS').catch(error => result.textContent = error.message);
 </script>
