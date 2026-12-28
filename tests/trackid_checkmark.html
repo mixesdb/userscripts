@@ -19,15 +19,31 @@
     // The blue preview must fit even when the separate modal CSS never loads.
     loadRawCss = () => {};
     const player = 'https://soundcloud.com/isburning/xdb-live-at-nye-isburning-at-tillatec-9';
-    const page = { page_id: 797808, lastCheckedAgainstMixesDB: null };
+    const pages = [
+        { page_id: 797808, lastCheckedAgainstMixesDB: null },
+        { page_id: 2, lastCheckedAgainstMixesDB: '2026-12-27 22:03:00' }
+    ];
     const main = document.querySelector('main');
     const tracklist = document.querySelector('#tracklist');
     const result = document.querySelector('#result');
     $.ajax = options => {
         if (options.data?.action === 'mixesdbtrackid' && options.data.url === player) {
-            options.success({ mixesdbtrackid: [{ playerurl: player, mixesdbpages: [page] }] });
+            options.success({ mixesdbtrackid: [{ playerurl: player, mixesdbpages: pages }] });
         }
     };
+    // Present both states to the first real watcher scan so the image loads
+    // with the document, independent of timer throttling or a paint cycle.
+    main.innerHTML = `<a href="${player}"><img class="artwork" alt=""></a>
+        <div class="mdb-toolkit trackid-net"></div>`;
+    const rows = pages.map(page => {
+        const row = document.createElement('div');
+        row.className = 'mdb-toolkit-usageLink used';
+        row.innerHTML = makeMixesdbLink_fromId(page.page_id, 'XDB', '', '', '', 'trackid.net');
+        main.querySelector('.mdb-toolkit').append(row);
+        return row.querySelector('#mdbTrackidCheck-wrapper');
+    });
+    const [unmarked, marked] = rows;
+
     // A failure inserting a style during startup must not prevent the lookup.
     const append = document.head.appendChild;
     document.head.appendChild = function(node) {
@@ -38,14 +54,7 @@
 <script src="../TrackId.net/script.user.js"></script>
 <script>
     document.head.appendChild = append;
-    function render() {
-        main.innerHTML = `<a href="${player}"><img class="artwork" alt=""></a>
-            <div class="mdb-toolkit trackid-net"><div class="mdb-toolkit-usageLink used"></div></div>`;
-        main.querySelector('.used').innerHTML = makeMixesdbLink_fromId(797808, 'XDB', '', '', '', 'trackid.net');
-        return main.querySelector('#mdbTrackidCheck-wrapper');
-    }
-    async function check(icon) {
-        await icon.decode();
+    function check(icon) {
         const top = tracklist.offsetTop;
         const { width, height } = icon.getBoundingClientRect();
         const em = parseFloat(getComputedStyle(icon.parentElement).fontSize);
@@ -54,34 +63,36 @@
             throw new Error(`${document.body.className} ${width} × ${height}, tracklist shift ${top - tracklist.offsetTop}px`);
         }
     }
-    async function run() {
-        const unmarked = render();
-        // Let the real waitForKeyElements handler pick up each newly rendered row.
-        await new Promise(resolve => setTimeout(resolve, 400));
+    function run() {
         if (!unmarked.querySelector('input:enabled')?.offsetWidth) throw new Error('Integration checkbox missing');
         const eye = main.querySelector('.mdb-modalEye');
         const rect = eye.querySelector('svg').getBoundingClientRect();
         if (eye.href !== 'https://www.mixesdb.com/w/?curid=797808' || rect.width !== 17 || rect.height !== 17) {
             throw new Error(`Preview eye ${rect.width} × ${rect.height}`);
         }
-        page.lastCheckedAgainstMixesDB = '2026-12-27 22:03:00';
-        const marked = render();
-        await new Promise(resolve => setTimeout(resolve, 400));
         const icon = marked.querySelector('img.mdb-checked-icon');
+        if (!icon?.naturalWidth) throw new Error('Integrated image failed to load');
         for (const pending of [true, false]) {
             for (const link of document.querySelectorAll('link')) link.sheet.disabled = pending;
             document.body.className = 'trackid-net';
             marked.prepend(icon);
-            await check(icon);
+            check(icon);
             document.body.className = 'mixesdb-com';
             const row = $('<div class="playerWrapper"><div class="tidLink"><span class="integrated">integrated</span></div></div>');
             $(main).append(row);
             row.find('span').prepend(icon);
-            await check(icon);
+            check(icon);
             row.remove();
         }
         main.innerHTML = `<table class="mdb-tid-table"><tr><td>${checkIcon}</td></tr></table>`;
         if (main.querySelector('td img').offsetWidth !== 20) throw new Error('Table icon changed');
     }
-    run().then(() => result.textContent = 'PASS').catch(error => result.textContent = error.message);
+    window.addEventListener('load', () => {
+        try {
+            run();
+            result.textContent = 'PASS';
+        } catch (error) {
+            result.textContent = error.message;
+        }
+    });
 </script>
