@@ -64,7 +64,11 @@ jobs:
         run: |
           for fixture in trackid_startup trackid_checkmark; do
             google-chrome --headless --disable-gpu --virtual-time-budget=2500 --dump-dom "file://$PWD/tests/$fixture.html" > "$RUNNER_TEMP/$fixture.html"
-            grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/$fixture.html"
+            if ! grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/$fixture.html"; then
+              echo "$fixture failed"
+              grep -o '<output id="result">[^<]*' "$RUNNER_TEMP/$fixture.html" || true
+              exit 1
+            fi
           done
       - name: Check TrackId.net integration saves in Chrome
         run: |
