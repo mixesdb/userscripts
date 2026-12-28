@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TrackId.net (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.27.1
+// @version      2026.12.27.2
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -11,7 +11,7 @@
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/waitForKeyElements.js
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/youtube_funcs.js
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/global.js?v-TrackId.net_115
-// @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/mixesdb_modal/funcs.js?v-TrackId.net_4
+// @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/mixesdb_modal/funcs.js?v-TrackId.net_5
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/tracklist_editor/funcs.js?v-TrackId.net_19
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/toolkit/funcs.v2.js?v-TrackId.net_135
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/tracklist_importer/merge_core.js?v-TrackId.net_22
@@ -131,19 +131,6 @@ if( window.self !== window.top && !tidInModal ) {
  * Loading CSS
  *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
-
-// The embedded checkmark is 230 × 195. Size it before the remote stylesheets
-// arrive so neither the mix page nor Toolkit jumps when the lookup finishes.
-$("<style>").text(`
-#mdbTrackidCheck-wrapper.integrated img.mdb-checked-icon {
-    display: inline-block !important;
-    width: 1em !important;
-    height: auto !important;
-    vertical-align: middle;
-    margin: 0 3px 0 0;
-    padding: 0;
-}
-`).appendTo(document.head);
 
 loadRawCss( githubPath_raw + "shared/global.css?v-" + scriptName + "_" + cacheVersion );
 loadRawCss( githubPath_raw + "shared/page_creator/page_creator.css?v-" + scriptName + "_" + cacheVersion );
@@ -383,7 +370,8 @@ function tidLink_modalEye( url ) {
 }
 
 if( visitDomain == "mixesdb.com" ) {
-    d.ready(function(){ // needed for mw.config
+    let configRetries = 0;
+    d.ready(function addTidLinks(){
         logFunc( "tidLinks on mixesdb.com" );
 
         if( !trackIdnet_addLinks ) {
@@ -394,7 +382,12 @@ if( visitDomain == "mixesdb.com" ) {
         // The request grant puts this script in a sandbox. Read the wiki's
         // page configuration from the page window only on MixesDB.
         var config = ( typeof unsafeWindow !== "undefined" ? unsafeWindow : window ).mw?.config;
-        if( !config ) return;
+        // DOM ready can precede MediaWiki startup. Wait up to ten seconds,
+        // without registering duplicate link providers or issuing early lookups.
+        if( typeof config?.get !== "function" || config.get("wgNamespaceNumber") == null ) {
+            if( configRetries++ < 40 ) setTimeout( addTidLinks, 250 );
+            return;
+        }
 
         var wgNamespaceNumber = config.get("wgNamespaceNumber"),
             wgTitle = config.get("wgTitle"),
@@ -510,7 +503,7 @@ if( visitDomain == "mixesdb.com" ) {
                                 tidLink += tidLink_modalEye( trackidurl );
 
                                 if( lastCheckedAgainstMixesDB ) {
-                                    tidLink += ' <span id="mdbTrackidCheck-wrapper" class="integrated">'+checkIcon+'integrated</span>';
+                                    tidLink += ' <span id="mdbTrackidCheck-wrapper" class="integrated">'+tidIntegratedIcon()+'integrated</span>';
                                     tidLink += ' ' + toolkit_tidLastCheckedText( lastCheckedAgainstMixesDB );
                                 } else {
                                     tidLink += ' (not integrated yet)';
@@ -557,9 +550,21 @@ function getMixesdbTrackIdPageById( data, mdbPageId ) {
     return matchedPage;
 }
 
+// Keep the 230 x 195 check inline even before CSS arrives. Only the two
+// integrated statuses need it, so loading the script never has to insert a
+// stylesheet for an icon that may not appear. Table icons keep their own size.
+function tidIntegratedIcon() {
+    return $( checkIcon ).addClass( "fixedWidth" ).attr({
+        width: 14,
+        height: 12,
+        style: "display: inline-block !important; width: 1em !important; height: auto !important;" +
+            " vertical-align: middle; margin: 0 3px 0 0; padding: 0"
+    })[0].outerHTML;
+}
+
 function markTidIntegrationWrapperIntegrated( wrapper, lastCheckedAgainstMixesDB ) {
     if( $("input", wrapper).length > 0 ) {
-        $("input", wrapper).replaceWith(checkIcon);
+        $("input", wrapper).replaceWith( tidIntegratedIcon() );
     }
 
     if( lastCheckedAgainstMixesDB ) {
@@ -1587,8 +1592,12 @@ waitForKeyElements(".request-summary img.artwork", function( jNode ) {
         return;
     }
 
-    var playerUrl = jNode.closest("a").attr("href"),
-        heading = $(".MuiGrid-root h1"),
+    // React can render the artwork before its link. Returning true keeps
+    // this node on the existing watcher until it has a recording to look up.
+    var playerUrl = jNode.closest("a").attr("href");
+    if( !playerUrl || !playerUrl.trim() ) return true;
+
+    var heading = $(".MuiGrid-root h1"),
         titleText = normalizeTitleForSearch( heading.text() );
 
     logVar( "playerUrl (in artwork as given)", playerUrl );

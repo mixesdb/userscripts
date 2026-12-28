@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="img-src 'none'; frame-src 'none'; connect-src 'none'">
+<title>TrackId.net links with late page data</title>
+<h1 id="firstHeading">XDB at TILLATEC</h1>
+<div class="playerWrapper" data-playersite="SoundCloud" data-tidcompatibleplayersite="true"></div>
+<div class="audio-stream-box"><div class="request-summary"><a><img class="artwork" alt="XDB"></a></div></div>
+<output id="result">pending</output>
+<script src="../shared/jquery-3.7.1.min.js"></script>
+<script src="../shared/waitForKeyElements.js"></script>
+<script>
+    const player = 'https://soundcloud.com/isburning/xdb-live-at-nye-isburning-at-tillatec-9';
+    const target = 'https://trackid.net/audiostreams/xdb-live-at-isburning-new-years-marathon-26-at-tillatec';
+    const d = $(document), visitDomain = 'mixesdb.com', unsafeWindow = {}, url = target;
+    const githubPath_raw = '', apiUrl_mw = 'https://www.mixesdb.com/w/api.php', favicon_TID = '';
+    const log = () => {}, logFunc = log, logVar = log, loadRawCss = log, mdbSkeleton_show = log;
+    const mdbPageCreator_watchToolkit = log, urlPath_noParams = () => '';
+    const makeCssSafe = value => value, removeParametersFromUrl = makeCssSafe, normalizeTitleForSearch = makeCssSafe;
+    const getDomain_fromUrlStr = value => new URL(value).hostname;
+    const toolkit = [], lookups = [], errors = [];
+    window.onerror = message => errors.push(message);
+    $('.playerWrapper').attr('data-playerurl', player);
+    $.ajax = options => {
+        lookups.push(new URL(options.url).searchParams.get('url'));
+        options.success({ mixesdbtrackid: [{ trackidurl: target, mixesdbpages: [{ page_id: 797808 }] }] });
+    };
+    function getToolkit(playerUrl) {
+        toolkit.push(playerUrl);
+    }
+</script>
+<script src="../TrackId.net/script.user.js"></script>
+<script>
+    // Let DOM ready and the first artwork scan happen before either site supplies its data.
+    d.ready(() => {
+        unsafeWindow.mw = { config: { get: key => key === 'wgNamespaceNumber' ? 0 : 'XDB' } };
+        $('.artwork').closest('a').attr('href', player);
+    });
+    setTimeout(() => {
+        const links = document.querySelectorAll('.playerWrapper .mdb-tidLink');
+        document.querySelector('#result').textContent =
+            !errors.length && links.length === 1 && links[0].href === target &&
+            lookups.length === 1 && lookups[0] === player && toolkit.length === 1 && toolkit[0] === player
+                ? 'PASS' : JSON.stringify({ errors, lookups, toolkit, links: links.length });
+    }, 1250);
+</script>
