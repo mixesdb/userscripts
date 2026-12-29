@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="img-src data:; frame-src 'none'; connect-src 'none'">
+<title>SoundCloud Toolkit while styles load</title>
+<link rel="stylesheet" href="../shared/global.css">
+<link rel="stylesheet" href="../SoundCloud/script.css">
+<style>
+    /* Keep the long XDB title and both actions on one line to measure their gaps. */
+    body { width: 1100px; font: 14px/1.4 sans-serif; }
+    .reset img.mdb-checked-icon { display: block !important; width: 100% !important; height: auto !important; }
+</style>
+<fieldset id="mdb-toolkit" class="mdb-toolkit soundcloud-com filled">
+    <legend>Toolkit</legend>
+    <ul><li class="mdb-toolkit-usageLink used filled">This player is used on MixesDB: </li></ul>
+</fieldset>
+<output id="result">pending</output>
+<script src="../shared/jquery-3.7.1.min.js"></script>
+<script src="../shared/waitForKeyElements.js"></script>
+<script src="../shared/global.js"></script>
+<script src="../shared/mixesdb_modal/funcs.js"></script>
+<script src="../shared/toolkit/funcs.v2.js"></script>
+<script>
+    window.scriptName = 'SoundCloud';
+    loadRawCss = () => {};
+    // Relevant fields from the XDB player search and integration lookups.
+    const player = 'https://soundcloud.com/isburning/xdb-live-at-nye-isburning-at-tillatec-9';
+    const trackidurl = 'https://trackid.net/audiostreams/xdb-live-at-isburning-new-years-marathon-26-at-tillatec';
+    const page = { page_id: 797808, lastCheckedAgainstMixesDB: '2026-12-28 03:45:54' };
+    const title = "2026-01-01 - XDB @ ...IsBurning New Year's Marathon, TILLATEC, Amsterdam";
+    const usage = document.querySelector('.mdb-toolkit-usageLink');
+    $(usage).append(makeMixesdbLink_fromId(page.page_id, title, '', '2026-12-28T03:45:57Z', 'toolkit', 'soundcloud.com'));
+    $.ajax = options => {
+        const query = new URL(options.url).searchParams;
+        if (query.get('action') === 'mixesdbtrackid' && query.get('url') === player) {
+            options.success({ mixesdbtrackid: [{ playerurl: player, trackidurl, mixesdbpages: [page] }] });
+        }
+    };
+    toolkit_addTidLink(player, title);
+
+    function run() {
+        const row = document.querySelector('.mdb-toolkit-tidLink');
+        const status = row.querySelector('.integrated');
+        const icon = status.querySelector('img.mdb-checked-icon');
+        const eye = usage.querySelector('.mdb-modalEye');
+        const edit = usage.querySelector('.edit');
+        const history = usage.querySelector('.history');
+        const mix = 'https://www.mixesdb.com/w/?curid=797808';
+        if (!icon.naturalWidth || status.textContent !== 'integrated' || row.querySelector('a').href !== trackidurl ||
+            row.querySelector('.mdb-tooltip').dataset.tooltip !== page.lastCheckedAgainstMixesDB ||
+            eye.href !== mix || !edit.href.startsWith(mix + '&action=edit&') || history.href !== mix + '&action=history' ||
+            edit.target !== '_blank' || history.target !== '_blank') {
+            throw new Error('Missing XDB image, timestamp or action');
+        }
+        for (const pending of [true, false]) {
+            for (const link of document.querySelectorAll('link')) link.sheet.disabled = pending;
+            for (const reset of [false, true]) {
+                document.body.classList.toggle('reset', reset);
+                const em = parseFloat(getComputedStyle(status).fontSize);
+                const { width, height } = icon.getBoundingClientRect();
+                const editBox = edit.getBoundingClientRect();
+                const lead = editBox.left - eye.getBoundingClientRect().right;
+                const gap = history.getBoundingClientRect().left - editBox.right;
+                if (Math.abs(width - em) > 0.5 || !height || height > em ||
+                    status.getClientRects().length !== 1 || lead < 5 || gap < 4) {
+                    throw new Error(`pending=${pending} reset=${reset}: ${width} × ${height}, gaps ${lead} / ${gap}`);
+                }
+            }
+        }
+    }
+    window.addEventListener('load', () => {
+        try {
+            run();
+            document.querySelector('#result').textContent = 'PASS';
+        } catch (error) {
+            document.querySelector('#result').textContent = error.message;
+        }
+    });
+</script>

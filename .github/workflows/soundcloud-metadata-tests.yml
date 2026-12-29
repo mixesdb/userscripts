@@ -9,6 +9,7 @@ on:
       - 'TrackId.net/script.css'
       - 'tests/trackid_header.html'
       - 'tests/trackid_checkmark.html'
+      - 'tests/soundcloud_toolkit.html'
       - 'tests/trackid_startup.html'
       - 'shared/mixesdb_modal/**'
       - 'tests/trackid_integration.html'
@@ -28,6 +29,7 @@ on:
       - 'TrackId.net/script.css'
       - 'tests/trackid_header.html'
       - 'tests/trackid_checkmark.html'
+      - 'tests/soundcloud_toolkit.html'
       - 'tests/trackid_startup.html'
       - 'shared/mixesdb_modal/**'
       - 'tests/trackid_integration.html'
@@ -62,7 +64,7 @@ jobs:
           grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/trackid-header-result.html"
       - name: Check TrackId.net startup and Toolkit icons in Chrome
         run: |
-          for fixture in trackid_startup trackid_checkmark; do
+          for fixture in trackid_startup trackid_checkmark soundcloud_toolkit; do
             google-chrome --headless --disable-gpu --virtual-time-budget=2500 --dump-dom "file://$PWD/tests/$fixture.html" > "$RUNNER_TEMP/$fixture.html"
             if ! grep -Fq '<output id="result">PASS</output>' "$RUNNER_TEMP/$fixture.html"; then
               echo "$fixture failed"

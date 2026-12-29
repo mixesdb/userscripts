@@ -12,7 +12,8 @@
     const visitDomain = 'trackid.net', githubPath_raw = '', apiUrl_mw = 'https://www.mixesdb.com/w/api.php';
     const checkIcon = '<img alt="Checked">', player = 'https://soundcloud.com/mixpak/hipsters-dont-dance?x=1&y=2';
     const log = () => {}, logVar = log, logFunc = log, loadRawCss = log, onUrlChange = log;
-    const toolkit_tidLastCheckedText = stamp => stamp;
+    const domain = visitDomain, mdbTooltip = text => text;
+    $.timeago = stamp => stamp;
     const handlers = [], requests = [];
     const waitForKeyElements = (selector, handler) => {
         if (selector.includes('mdbTrackidCheck') && selector !== '.mdb-tid-table td.mdbTrackidCheck') {
@@ -30,6 +31,7 @@
         options.success({ mixesdbtrackid: [{ playerurl: player, mixesdbpages: pages }] });
     };
 </script>
+<script src="../shared/toolkit/funcs.v2.js"></script>
 <script src="../TrackId.net/script.user.js"></script>
 <script>
     function box(id) {
