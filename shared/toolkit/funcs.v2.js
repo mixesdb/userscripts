@@ -564,10 +564,10 @@ function makeMixesdbLink_fromId( mdbPageId, title="MixesDB", className="", lastE
         editUrl += '&siteHasTl=' + siteHasTl_linkParam;
     }
 
-    // action links: edit hist
-    output += '<span class="mdb-mixesdbLink-actionLinks-wrapper">';
+    // Match the gaps in global.css even while it is loading or unavailable.
+    output += '<span class="mdb-mixesdbLink-actionLinks-wrapper" style="margin-left:9px">';
     output += '<a href="'+editUrl+'" class="mdb-mixesdbLink edit" target="_blank">EDIT</a>'; // edit link https://www.mixesdb.com/w/?curid=613340&action=edit
-    output += '<a href="'+mixesdbUrl+'&action=history" class="mdb-mixesdbLink history" target="_blank">HIST'; // history link https://www.mixesdb.com/w/?curid=613340&action=history
+    output += '<a href="'+mixesdbUrl+'&action=history" class="mdb-mixesdbLink history" style="margin-left:5px" target="_blank">HIST'; // history link https://www.mixesdb.com/w/?curid=613340&action=history
     if( localDate_ago && localDate_long ) {
         output += ' <span class="mdb-mixesdbLink lastEdit" data-lastedittimestamp="'+lastEditTimestamp+'">('+mdbTooltip( localDate_ago, "Last edit: " + localDate_long )+')</span>';
     }
@@ -1503,6 +1503,17 @@ function reorderToolkitItems() {
 }
 
 
+// The Toolkit, TrackId.net and wiki player rows can render before global.css arrives.
+// Size the 230 x 195 image here so the table can keep using the original checkIcon.
+function toolkit_tidIntegratedIcon( extraClass="" ) {
+    return $( checkIcon ).addClass( extraClass ).attr({
+        width: 14,
+        height: 12,
+        style: "display: inline-block !important; width: 1em !important; height: auto !important;" +
+            " vertical-align: middle; margin: 0 3px 0 0; padding: 0"
+    })[0].outerHTML;
+}
+
 /*
  * toolkit_tidLastCheckedText
  */
@@ -1594,7 +1605,7 @@ function toolkit_addTidLink( playerUrl, title ) {
                     }
 
                     if( lastCheckedAgainstMixesDB ) {
-                        li_tidLink_out += ' <span id="mdbTrackidCheck-wrapper" class="integrated">'+checkIcon+'integrated</span>';
+                        li_tidLink_out += ' <span id="mdbTrackidCheck-wrapper" class="integrated" style="white-space:nowrap">'+toolkit_tidIntegratedIcon()+'integrated</span>';
                         li_tidLink_out += ' ' + toolkit_tidLastCheckedText( lastCheckedAgainstMixesDB );
                     } else {
                         li_tidLink_out += ' (not integrated yet)';

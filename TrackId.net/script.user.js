@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TrackId.net (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.27.2
+// @version      2026.12.29.1
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -13,7 +13,7 @@
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/global.js?v-TrackId.net_115
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/mixesdb_modal/funcs.js?v-TrackId.net_5
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/tracklist_editor/funcs.js?v-TrackId.net_19
-// @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/toolkit/funcs.v2.js?v-TrackId.net_135
+// @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/toolkit/funcs.v2.js?v-TrackId.net_136
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/tracklist_importer/merge_core.js?v-TrackId.net_22
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/tracklist_importer/funcs.js?v-TrackId.net_52
 // @require      https://raw.githubusercontent.com/mixesdb/userscripts/refs/heads/main/shared/page_creator/title_definitions.js?v_58
@@ -503,7 +503,7 @@ if( visitDomain == "mixesdb.com" ) {
                                 tidLink += tidLink_modalEye( trackidurl );
 
                                 if( lastCheckedAgainstMixesDB ) {
-                                    tidLink += ' <span id="mdbTrackidCheck-wrapper" class="integrated">'+tidIntegratedIcon()+'integrated</span>';
+                                    tidLink += ' <span id="mdbTrackidCheck-wrapper" class="integrated">'+toolkit_tidIntegratedIcon( "fixedWidth" )+'integrated</span>';
                                     tidLink += ' ' + toolkit_tidLastCheckedText( lastCheckedAgainstMixesDB );
                                 } else {
                                     tidLink += ' (not integrated yet)';
@@ -550,21 +550,9 @@ function getMixesdbTrackIdPageById( data, mdbPageId ) {
     return matchedPage;
 }
 
-// Keep the 230 x 195 check inline even before CSS arrives. Only the two
-// integrated statuses need it, so loading the script never has to insert a
-// stylesheet for an icon that may not appear. Table icons keep their own size.
-function tidIntegratedIcon() {
-    return $( checkIcon ).addClass( "fixedWidth" ).attr({
-        width: 14,
-        height: 12,
-        style: "display: inline-block !important; width: 1em !important; height: auto !important;" +
-            " vertical-align: middle; margin: 0 3px 0 0; padding: 0"
-    })[0].outerHTML;
-}
-
 function markTidIntegrationWrapperIntegrated( wrapper, lastCheckedAgainstMixesDB ) {
     if( $("input", wrapper).length > 0 ) {
-        $("input", wrapper).replaceWith( tidIntegratedIcon() );
+        $("input", wrapper).replaceWith( toolkit_tidIntegratedIcon( "fixedWidth" ) );
     }
 
     if( lastCheckedAgainstMixesDB ) {
