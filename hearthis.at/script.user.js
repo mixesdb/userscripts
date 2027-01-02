@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         hearthis.at (by MixesDB)
 // @author       User:Martin@MixesDB (Subfader@GitHub)
-// @version      2026.12.29.1
+// @version      2027.01.02.1
 // @description  Change the look and behaviour of certain DJ culture related websites to help contributing to MixesDB, e.g. add copy-paste ready tracklists in wiki syntax.
 // @homepageURL  https://www.mixesdb.com/w/Help:MixesDB_userscripts
 // @supportURL   https://discord.com/channels/1258107262833262603/1261652394799005858
@@ -144,7 +144,7 @@ function runHearthisPage() {
     var pageUrl_meta = $('meta[property="og:url"]').attr("content"), // e.g. https://hearthis.at/andrei-mor/01-cultureshockandgrafix-radio1sessentialmix-sat-01-18-2025-talion/">
         pageId_meta = $('meta[property="hearthis:embed:id"]').attr("content"), // e.g. 11703627
         titleText = $('meta[property="og:title"]').attr("content") || document.title.replace(/\s*\|\s*HearThis.*$/i, ""), // e.g. Culture Shock &amp; Grafix - Radio 1's Essential Mix 2025-01-18
-        toolkitTarget = $("section.track-detail-header"),
+        toolkitTarget = $("section[data-player-hero]"), // the class names are generated utilities, the data attribute is the stable hook
         pageUrl = pageUrl_meta || removeParametersFromUrl( location.href ),
         pageId = pageId_meta;
 
